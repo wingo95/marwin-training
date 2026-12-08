@@ -3,6 +3,7 @@ const COACH = 'marwin.coach', COACH_PROFILE = 'marwin.coachProfile';
 const DEFAULT_PROFILE = { refs: 'Développé couché : 3 × 8 à 70 kg\nSquat : 3 × 8 à 87,5 kg\nTractions : assistées', notes: 'Salle complète (barres, haltères, kettlebells, poulies, rameur, vélo).' };
 const coachProfile = () => ({ ...DEFAULT_PROFILE, ...read(COACH_PROFILE, {}) });
 let coachReady = null, pick = { type: null, focus: new Set() };
+const typeHooks = [];
 
 const TYPE_LOG = { crossfit: 'CrossFit', muscu: 'Muscu', hyrox: 'HYROX', prepa: 'Prépa HYROX' };
 function kindOf(k) {
@@ -49,7 +50,7 @@ function renderWeek() {
 function setType(t) {
   pick.type = t; setSetting('lastType', t);
   document.querySelectorAll('.type').forEach(b => b.classList.toggle('on', b.dataset.type === t));
-  renderPrepaInfo();
+  renderPrepaInfo(); typeHooks.forEach(f => f(t));
 }
 document.querySelectorAll('.type').forEach(b => b.onclick = () => setType(b.dataset.type));
 $('focus').addEventListener('click', e => {
@@ -152,7 +153,7 @@ function renderSeance() {
   const saved = read(COACH, null);
   if (!saved || !saved.seance) { $('seanceOut').innerHTML = ''; return; }
   const s = saved.seance, done = saved.done || {};
-  let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : 'séance type'}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
+  let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
   if (s.echauffement) h += `<div class="warm"><b>Échauffement.</b> ${esc(s.echauffement)}</div>`;
   h += '</div>';
   (s.exercices || []).forEach((x, i) => { h += exCard(x, i, done[i], i > 0 && s.exercices[i - 1].superset_avec_suivant, saved); });

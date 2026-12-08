@@ -75,6 +75,13 @@ nav.tabs a svg{width:24px;height:24px}nav.tabs a.on{color:var(--ink)}nav.tabs a.
 .menuitem{border-top:1px solid var(--line);padding:10px 0}.menuitem ul{margin:6px 0;padding-left:18px;font-size:.9rem}.menuitem.done{opacity:.6}.menuitem button{padding:7px 12px}
 /* Notes et alternatives */
 .exnote{background:#fff8e1;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:.9rem}.altbox{background:#eef3f0;border-radius:12px;padding:10px;margin-top:8px}.altbox textarea{margin-top:6px}.was{font-size:.8rem;color:var(--muted);margin-top:4px}
+/* Ma séance */
+.type.wide{grid-column:1/-1}.bitem{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px}.bitem .row button{padding:4px 9px}
+.bfields{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;margin-top:8px}.bfields label{font-size:.75rem;color:var(--muted);font-weight:650}.bfields input{margin-top:2px;padding:8px}
+.picker{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;background:#f7faf8}.catlist{max-height:320px;overflow:auto;margin-top:8px}
+.catitem{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border-radius:10px;padding:10px;margin-top:4px;background:#fff}.catitem.on{background:#e6f5ea;border-color:#9fd3ad}
+.review{border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:12px}.ritem{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ritem input{width:22px;height:22px;margin-top:2px;flex:none}
+.rcheck{width:22px;text-align:center;color:var(--ok);font-weight:900;flex:none}.rtag{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 8px;background:#eef3f0}.ritem.modifie .rtag{background:#fff1c9}.ritem.ajoute .rtag{background:#dff3e4}.ritem.retire .rtag{background:#fde1da}.ritem.retire b{text-decoration:line-through}
 /* Suivi */
 .entry{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:.92rem}.entry:first-child{border-top:0}.entry b{white-space:normal}
 table.stats{width:100%;border-collapse:collapse;font-size:.9rem}table.stats td,table.stats th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -100,6 +107,21 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
       <button class="type" data-type="muscu"><b>Muscu</b><span>Sans cardio</span></button>
       <button class="type" data-type="hyrox"><b>HYROX metcon</b><span>Course + stations</span></button>
       <button class="type" data-type="prepa"><b>Prépa HYROX</b><span>Programme 12 semaines</span></button>
+      <button class="type wide" data-type="perso"><b>✍️ Ma séance</b><span>Je choisis mes exercices, le coach valide ou ajuste</span></button>
+    </div>
+    <div id="builder" hidden>
+      <p class="grp">Compter comme</p><div class="chips" id="bKind"></div>
+      <div class="row" style="margin-top:12px"><b class="grow">Mes exercices</b><span class="small muted" id="bCount"></span></div>
+      <div id="bList" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:10px"><button class="dark grow" id="bOpen">+ Ajouter des exercices</button><button class="danger" id="bClear">Vider</button></div>
+      <div id="bPicker" class="picker" hidden>
+        <input id="bSearch" type="search" placeholder="Rechercher ou taper un exercice perso…">
+        <div class="chips" id="bGroups" style="margin-top:8px"></div>
+        <div id="bCat" class="catlist"></div>
+      </div>
+      <label class="small muted" style="display:block;margin-top:10px">WOD ou cardio prévu (facultatif)</label><textarea id="bWod" rows="1" placeholder="Ex. AMRAP 12 min : 10 burpees, 15 KB swings"></textarea>
+      <div id="bReview"></div>
+      <button id="bStart" style="width:100%;margin-top:8px" hidden>Commencer sans analyse</button>
     </div>
     <div id="prepaInfo" class="warm" hidden></div><div id="focus"><p class="grp">Haut du corps</p><div class="chips"><button class="chip" data-f="pecs">Pecs</button><button class="chip" data-f="dos">Dos</button><button class="chip" data-f="épaules">Épaules</button><button class="chip" data-f="trapèzes">Trapèzes</button><button class="chip" data-f="biceps">Biceps</button><button class="chip" data-f="triceps">Triceps</button><button class="chip" data-f="avant-bras">Avant-bras</button></div><p class="grp">Tronc</p><div class="chips"><button class="chip" data-f="abdos">Abdos</button><button class="chip" data-f="obliques">Obliques</button><button class="chip" data-f="lombaires">Lombaires</button></div><p class="grp">Bas du corps</p><div class="chips"><button class="chip" data-f="fessiers">Fessiers</button><button class="chip" data-f="quadriceps">Quadriceps</button><button class="chip" data-f="ischios">Ischios</button><button class="chip" data-f="adducteurs">Adducteurs</button><button class="chip" data-f="mollets">Mollets</button></div><p class="grp">Autre</p><div class="chips"><button class="chip" data-f="cardio">Cardio</button><button class="chip" data-f="full body">Full body</button><button class="chip" data-f="mobilité">Mobilité</button></div></div>
     <textarea id="ask" rows="2" placeholder="Précision (facultatif) : ex. épaule un peu raide, pas de rameur dispo…" style="margin-top:10px"></textarea>
@@ -221,6 +243,8 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <script src="sync.js"></script>
 <script src="templates.js"></script>
 <script src="seance.js"></script>
+<script src="catalog.js"></script>
+<script src="builder.js"></script>
 <script src="repas.js"></script>
 <script src="suivi.js"></script>
 </body>
