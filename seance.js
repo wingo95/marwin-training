@@ -46,6 +46,7 @@ function renderWeek() {
   $('weekCount').textContent = n + ' séance' + (n > 1 ? 's' : '');
   if (!pick.type) setType(settings().lastType || 'crossfit');
   renderPrepaInfo();
+  if (window.renderWeekPlan) renderWeekPlan();
 }
 function setType(t) {
   pick.type = t; setSetting('lastType', t);
@@ -154,7 +155,8 @@ function renderSeance() {
   if (!saved || !saved.seance) { $('seanceOut').innerHTML = ''; return; }
   const s = saved.seance, done = saved.done || {};
   let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
-  if (s.echauffement) h += `<div class="warm"><b>Échauffement.</b> ${esc(s.echauffement)}</div>`;
+  const warm = saved.warm || s.echauffement || '';
+  h += `<div class="warm"><div class="row" style="align-items:flex-start"><div class="grow"><b>Échauffement${saved.warm ? ' fait' : ''}.</b> ${esc(warm) || '<span class="muted">non noté</span>'}</div><button class="mini" id="warmEdit">✎</button></div><div class="warmedit" id="warmBox" hidden><textarea id="warmText" rows="2" placeholder="Ce que tu as fait comme échauffement">${esc(saved.warm || '')}</textarea><button class="go" id="warmSave" style="width:100%;margin-top:6px">Enregistrer l’échauffement</button></div></div>`;
   h += '</div>';
   (s.exercices || []).forEach((x, i) => { h += exCard(x, i, done[i], i > 0 && s.exercices[i - 1].superset_avec_suivant, saved); });
   if (s.wod && s.wod.mouvements && s.wod.mouvements.length) {
@@ -183,6 +185,7 @@ $('seanceOut').addEventListener('click', e => {
     if (s.wod) lines.push('WOD ' + (WOD_LABEL[(s.wod.format || '').toUpperCase()] || '') + ' : score = ');
     const laps = T.run && T.run.mode === 'chrono' && T.run.laps && T.run.laps.length ? T.run.laps : null;
     if (laps) lines.push('Splits : ' + laps.map((t, i) => (i + 1) + ') ' + mmss(t - (laps[i - 1] || 0))).join(', ') + ' · total ' + mmss(laps[laps.length - 1]));
+    if (saved.warm) lines.unshift('Échauffement : ' + saved.warm);
     if (saved.note) lines.push('Note : ' + saved.note);
     openLog({ type: TYPE_LOG[s.type] || 'CrossFit', text: s.titre + '\n' + lines.join('\n') });
   }
@@ -245,6 +248,10 @@ $('seanceOut').addEventListener('click', async e => {
     updateCoach(sv => { if (sv.orig && sv.orig[i]) { sv.seance.exercices[i] = sv.orig[i]; delete sv.orig[i]; if (sv.refused) delete sv.refused[i]; } });
     renderSeance();
   }
+});
+$('seanceOut').addEventListener('click', e => {
+  if (e.target.id === 'warmEdit') { $('warmBox').hidden = !$('warmBox').hidden; if (!$('warmBox').hidden) $('warmText').focus(); }
+  if (e.target.id === 'warmSave') { const v = $('warmText').value.trim().slice(0, 500); updateCoach(sv => { if (v) sv.warm = v; else delete sv.warm; }); renderSeance(); }
 });
 $('seanceOut').addEventListener('input', e => { if (e.target.id === 'sessNote') updateCoach(sv => { sv.note = e.target.value.slice(0, 600); }); });
 $('seanceOut').addEventListener('change', e => {

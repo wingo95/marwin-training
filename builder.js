@@ -2,7 +2,7 @@
 const BUILD = 'marwin.builder';
 const KIND_OPTS = [['muscu', 'Muscu'], ['crossfit', 'CrossFit'], ['hyrox', 'HYROX']];
 let pickerGroup = Object.keys(CATALOG)[0], review = null;
-const plan = () => ({ items: [], kind: 'muscu', wod: '', ...read(BUILD, {}) });
+const plan = () => ({ items: [], kind: 'muscu', wod: '', warm: '', ...read(BUILD, {}) });
 const savePlan = p => write(BUILD, p);
 
 // Dernière perf notée dans le journal pour un exercice (lignes « Nom : 4 × 8 à 70 kg »).
@@ -34,7 +34,7 @@ function renderBuilder() {
       <div class="bfields"><label>Séries<input type="number" inputmode="numeric" min="1" max="12" data-f="series" value="${esc(x.series)}"></label><label>Reps<input data-f="reps" value="${esc(x.reps)}"></label><label>Charge<input data-f="charge" value="${esc(x.charge)}" placeholder="ex. 70 kg"></label></div>
       ${last ? `<p class="small muted" style="margin:4px 0 0">Dernière fois (${esc(dayLabel(last.day).toLowerCase())}) : ${last.series} × ${esc(last.reps)} à ${esc(last.charge)}</p>` : ''}</div>`; }).join('')
     : '<p class="small muted" style="margin:0">Ajoute les exercices que tu comptes faire, dans l’ordre.</p>';
-  $('bWod').value = p.wod || '';
+  $('bWod').value = p.wod || ''; $('bWarm').value = p.warm || '';
   $('bCount').textContent = p.items.length ? `${p.items.length} exercice${p.items.length > 1 ? 's' : ''} · ${p.items.reduce((s, x) => s + (+x.series || 0), 0)} séries · environ ${estMin(p.items)} min` : '';
   $('bStart').hidden = !p.items.length;
   renderPicker(); renderReview();
@@ -61,7 +61,7 @@ $('builder').addEventListener('click', e => {
     savePlan(p); review = null; renderBuilder(); return;
   }
   if (t.id === 'bOpen') { $('bPicker').hidden = !$('bPicker').hidden; t.textContent = $('bPicker').hidden ? '+ Ajouter des exercices' : 'Fermer la liste'; if (!$('bPicker').hidden) renderPicker(); return; }
-  if (t.id === 'bClear') { if (confirm('Vider la séance ?')) { savePlan({ ...p, items: [], wod: '' }); review = null; renderBuilder(); } return; }
+  if (t.id === 'bClear') { if (confirm('Vider la séance ?')) { savePlan({ ...p, items: [], wod: '', warm: '' }); review = null; renderBuilder(); } return; }
   if (t.id === 'bStart') { startPlan(p.items, null); return; }
   if (t.id === 'rApply') { startPlan(applyReview(), review); return; }
   if (t.id === 'rKeep') { startPlan(p.items, { ...review, kept: true }); return; }
@@ -70,6 +70,7 @@ $('builder').addEventListener('input', e => {
   const f = e.target.dataset.f, row = e.target.closest('.bitem');
   if (f && row) { const p = plan(); p.items[+row.dataset.i][f] = f === 'series' ? +e.target.value || '' : e.target.value; savePlan(p); review = null; $('bCount').textContent = `${p.items.length} exercice${p.items.length > 1 ? 's' : ''} · ${p.items.reduce((s, x) => s + (+x.series || 0), 0)} séries · environ ${estMin(p.items)} min`; $('bReview').innerHTML = ''; return; }
   if (e.target.id === 'bWod') { const p = plan(); p.wod = e.target.value.slice(0, 500); savePlan(p); return; }
+  if (e.target.id === 'bWarm') { const p = plan(); p.warm = e.target.value.slice(0, 500); savePlan(p); return; }
   if (e.target.id === 'bSearch') renderPicker();
 });
 
@@ -96,7 +97,7 @@ $('propose').addEventListener('click', async e => {
     if (coachReady === null || coachReady === undefined) await checkCoach();
     if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
     const prof = coachProfile();
-    const r = await callScript({ action: 'review', plan: p.items, kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
+    const r = await callScript({ action: 'review', plan: p.items, kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
     if (!r.ok || !r.review) throw new Error(r.error || 'réponse invalide');
     review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = review.verdict === 'valide' ? 'Séance validée par le coach.' : 'Le coach propose des ajustements : coche ceux que tu gardes.';
   } catch (err) {
@@ -142,11 +143,11 @@ function startPlan(items, rev) {
   const p = plan(), kindLabel = (KIND_OPTS.find(k => k[0] === p.kind) || KIND_OPTS[0])[1];
   const coached = rev && !rev.local && !rev.kept;
   const seance = { titre: 'Ma séance · ' + kindLabel, type: p.kind, objectif: coached ? (rev.verdict === 'valide' ? 'Validée par le coach' : 'Ajustée par le coach') : 'Composée par toi',
-    duree_min: +$('dur').value, echauffement: '5 min de cardio léger, mobilité des articulations du jour, puis 2 séries de montée en charge sur le premier exercice.',
+    duree_min: +$('dur').value, echauffement: p.warm || '5 min de cardio léger, mobilité des articulations du jour, puis 2 séries de montée en charge sur le premier exercice.',
     exercices: items.map(x => ({ ...x, consigne: x.consigne || '', recherche_video: x.recherche_video || x.nom + ' technique', repos_s: +x.repos_s || 90 })),
     conseils: rev && rev.resume && !rev.local ? rev.resume : '' };
   if (p.wod) seance.echauffement += '\nWOD / cardio prévu : ' + p.wod;
-  write(COACH, { seance, source: coached ? 'perso-coach' : 'perso', created: Date.now(), day: isoDay(), done: {} });
+  write(COACH, { seance, source: coached ? 'perso-coach' : 'perso', created: Date.now(), day: isoDay(), done: {}, ...(p.warm ? { warm: p.warm } : {}) });
   review = null; renderBuilder(); renderSeance();
   $('seanceOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

@@ -82,6 +82,13 @@ nav.tabs a svg{width:24px;height:24px}nav.tabs a.on{color:var(--ink)}nav.tabs a.
 .catitem{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border-radius:10px;padding:10px;margin-top:4px;background:#fff}.catitem.on{background:#e6f5ea;border-color:#9fd3ad}
 .review{border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:12px}.ritem{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.ritem input{width:22px;height:22px;margin-top:2px;flex:none}
 .rcheck{width:22px;text-align:center;color:var(--ok);font-weight:900;flex:none}.rtag{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 8px;background:#eef3f0}.ritem.modifie .rtag{background:#fff1c9}.ritem.ajoute .rtag{background:#dff3e4}.ritem.retire .rtag{background:#fde1da}.ritem.retire b{text-decoration:line-through}
+/* Programme */
+button.mini{padding:4px 10px;margin-left:4px}.pconf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pconf label{font-size:.8rem;font-weight:700}.pconf select{margin-top:2px;width:100%}
+.pday{border-top:1px solid var(--line);padding:10px 0}.pday.today{background:#f2fbe6;border-radius:12px;padding:10px;border-top:none}.pday.done{opacity:.65}
+.ptype{min-width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:#fff;margin-right:10px;flex:none}.t-crossfit{background:#d4552b}.t-muscu{background:#1f5f8b}.t-hyrox{background:#7a4bc2}.t-perso{background:#1f8a4c}
+.pstate{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 8px;background:#eef3f0;margin-left:4px}.pstate.ok{background:#dff3e4;color:#22663b}.pstate.now{background:var(--lime);color:var(--ink)}.pstate.miss{background:#fde1da;color:var(--warn)}
+.day .plan{display:block;margin-top:2px;font-weight:800;color:var(--ink);opacity:.55}
+.warmedit textarea{margin-top:6px}
 /* Suivi */
 .entry{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:.92rem}.entry:first-child{border-top:0}.entry b{white-space:normal}
 table.stats{width:100%;border-collapse:collapse;font-size:.9rem}table.stats td,table.stats th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -100,6 +107,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
     <div class="row"><b class="grow">Cette semaine</b><span class="small muted" id="weekCount"></span></div>
     <div class="week" id="week"></div>
   </div>
+  <div class="card" id="program"></div>
   <div class="card">
     <h2>Qu’est-ce que tu veux travailler aujourd’hui ?</h2>
     <div class="types">
@@ -119,6 +127,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
         <div class="chips" id="bGroups" style="margin-top:8px"></div>
         <div id="bCat" class="catlist"></div>
       </div>
+      <label class="small muted" style="display:block;margin-top:10px">Échauffement (ce que tu fais ou as fait)</label><textarea id="bWarm" rows="2" placeholder="Ex. 5 min rameur, rotations d’épaules, 2 séries légères au développé couché"></textarea>
       <label class="small muted" style="display:block;margin-top:10px">WOD ou cardio prévu (facultatif)</label><textarea id="bWod" rows="1" placeholder="Ex. AMRAP 12 min : 10 burpees, 15 KB swings"></textarea>
       <div id="bReview"></div>
       <button id="bStart" style="width:100%;margin-top:8px" hidden>Commencer sans analyse</button>
@@ -245,6 +254,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <script src="seance.js"></script>
 <script src="catalog.js"></script>
 <script src="builder.js"></script>
+<script src="programme.js"></script>
 <script src="repas.js"></script>
 <script src="suivi.js"></script>
 </body>
