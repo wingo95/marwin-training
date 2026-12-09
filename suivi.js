@@ -163,6 +163,7 @@ tabHooks.suivi = () => { renderHistory(); cloudState(); coachUi(); backupState()
 
 // Démarrage
 $('appVersion').textContent = 'Version ' + APP_VERSION;
+$('appUpdate').onclick = e => { e.preventDefault(); $('appUpdate').textContent = 'Mise à jour…'; forceUpdate(); };
 const justConnected = connectFromHash();
 showTab(justConnected ? 'suivi' : location.hash.slice(1) || 'seance');
 cloudState();

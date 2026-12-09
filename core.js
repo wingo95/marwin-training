@@ -76,11 +76,20 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-const APP_VERSION = '9 déc. 2026 · v14';
+const APP_VERSION = '9 déc. 2026 · v15';
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => {
+    reg.update();
+    // L'app revient au premier plan sans être relancée sur iPhone : on vérifie alors s'il y a une nouvelle version.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+async function forceUpdate() {
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+  location.reload();
+}
