@@ -39,7 +39,26 @@ function goTab(t) { if (location.hash !== '#' + t) location.hash = t; else showT
 // Script Google (cloud + coach + repas)
 const CLOUD = 'marwin.cloud';
 const cloud = () => read(CLOUD, null);
+// Lien de connexion : accepte le lien Apps Script brut ou le lien …/#connect=… ; demandé au moment où on en a besoin.
+const LINK_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/;
+function normLink(v) { v = String(v || '').trim(); const m = v.match(/#connect=(.+)$/); if (m) { try { v = decodeURIComponent(m[1]); } catch (e) {} } return v; }
+function askCloud() {
+  if (cloud()) return true;
+  const v = prompt('Cloud non connecté sur cet appareil.\nColle ton lien de connexion (https://script.google.com/macros/s/…/exec?k=…) :');
+  if (!v) return false;
+  const url = normLink(v);
+  if (!LINK_RE.test(url)) { alert('Lien invalide : colle le lien complet.'); return false; }
+  write('marwin.cloud', { url, lastSync: 0, error: '' });
+  setTimeout(() => { try { syncNow(); cloudState(); renderCloudBanner(); } catch (e) {} }, 0);
+  return true;
+}
+async function coachGate() {
+  if (!cloud() && askCloud()) coachReady = null;
+  if (coachReady === null || coachReady === undefined || (coachReady === false && cloud())) await checkCoach();
+  return coachReady;
+}
 async function callScript(payload) {
+  if (!cloud()) askCloud();
   const c = cloud();
   if (!c) throw new Error('Connecte d’abord le cloud (Suivi → Réglages → Cloud Google Sheets).');
   if (!navigator.onLine) throw new Error('Pas de connexion internet.');
@@ -57,7 +76,7 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-const APP_VERSION = '9 déc. 2026 · v11';
+const APP_VERSION = '9 déc. 2026 · v12';
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});

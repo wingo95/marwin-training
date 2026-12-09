@@ -88,7 +88,7 @@ $('propose').onclick = async () => {
   btn.disabled = true; $('seanceMsg').className = 'status'; $('seanceMsg').textContent = 'Préparation de ta séance…';
   let seance = null, source = 'modele', note = '';
   try {
-    if (coachReady === null || coachReady === undefined) await checkCoach();
+    await coachGate();
     if (coachReady) {
       $('seanceMsg').textContent = 'Claude prépare ta séance… (20 à 40 s)';
       const p = coachProfile();
@@ -248,7 +248,7 @@ $('seanceOut').addEventListener('click', async e => {
     go.disabled = true; msg.className = 'status small'; msg.textContent = 'Recherche d’une alternative… (5 à 15 s)';
     let alt = null, note = '';
     try {
-      if (coachReady === null || coachReady === undefined) await checkCoach();
+      await coachGate();
       if (coachReady) {
         const p = coachProfile();
         const r = await callScript({ action: 'alt', exercise: x, reason, ask, others: saved.seance.exercices.map(e => e.nom), refused, notes: p.notes + '\n' + p.refs });

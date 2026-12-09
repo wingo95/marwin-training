@@ -90,7 +90,7 @@ $('program').addEventListener('click', async e => {
     t.disabled = true; $('pMsg').className = 'status'; $('pMsg').textContent = 'Claude planifie ta semaine… (15 à 30 s)';
     let week = null, note = '';
     try {
-      if (coachReady === null || coachReady === undefined) await checkCoach();
+      await coachGate();
       if (coachReady) {
         const p = coachProfile(), req = { action: 'week', days: dates, done, notes: p.notes + '\n' + p.refs, ask: '' };
         let r = await callScript(req); if (!r.ok && /inexploitable/.test(r.error || '')) r = await callScript(req);

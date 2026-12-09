@@ -94,7 +94,7 @@ $('propose').addEventListener('click', async e => {
   if (!p.items.length) { $('seanceMsg').className = 'status warn'; $('seanceMsg').textContent = 'Ajoute au moins un exercice.'; return; }
   const btn = $('propose'); btn.disabled = true; $('seanceMsg').className = 'status'; $('seanceMsg').textContent = 'Analyse de ta séance… (15 à 30 s)';
   try {
-    if (coachReady === null || coachReady === undefined) await checkCoach();
+    await coachGate();
     if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
     const prof = coachProfile();
     const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
@@ -159,7 +159,7 @@ $('bPhotoIn').onchange = async () => {
   const msg = $('bPhotoMsg'); msg.className = 'status'; msg.textContent = 'Reconnaissance de la machine… (10 à 20 s)'; $('bPhoto').disabled = true;
   try {
     const im = await loadImage(f), full = shrink(im, 1024, 0.72), thumb = shrink(im, 480, 0.6);
-    if (coachReady === null || coachReady === undefined) await checkCoach();
+    await coachGate();
     if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
     const r = await callScript({ action: 'machine', image: full.split(',')[1], mime: 'image/jpeg', ask: $('bSearch').value.trim(), others: plan().items.map(x => x.nom) });
     if (!r.ok || !r.exercice) throw new Error(r.error || 'réponse invalide');

@@ -71,7 +71,6 @@ function cloudState() {
 }
 syncHooks.state.push(cloudState);
 syncHooks.journal.push(() => { if (document.body.dataset.tab === 'suivi') renderHistory(); });
-function normLink(v) { v = String(v || '').trim(); const m = v.match(/#connect=(.+)$/); if (m) { try { v = decodeURIComponent(m[1]); } catch (e) {} } return v; }
 $('qConnect').onclick = () => {
   const url = normLink($('qLink').value);
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(url)) { $('qMsg').textContent = 'Lien invalide : colle le lien complet que je t’ai envoyé.'; return; }
