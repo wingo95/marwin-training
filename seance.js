@@ -84,6 +84,7 @@ function planSummary(p) {
 }
 $('propose').onclick = async () => {
   autoLogPast();
+  if (!keepCurrent()) return;
   const type = pick.type || 'crossfit', btn = $('propose');
   btn.disabled = true; $('seanceMsg').className = 'status'; $('seanceMsg').textContent = 'Préparation de ta séance…';
   let seance = null, source = 'modele', note = '';
@@ -100,6 +101,7 @@ $('propose').onclick = async () => {
   } catch (err) { note = 'Coach IA injoignable (' + err.message + ') : séance type proposée.'; }
   if (!seance) seance = JSON.parse(JSON.stringify(templateFor(type)));
   if (type === 'prepa' && !prepaStart()) setSetting('prepaStart', isoDay());
+  stashCoach();
   write(COACH, { seance, source, created: Date.now(), day: isoDay(), done: {} });
   renderSeance();
   $('seanceMsg').className = 'status ' + (source === 'coach' ? 'ok' : 'warn');
@@ -167,9 +169,13 @@ function finCard(other) {
     <div class="chips" style="margin-top:6px">${FIN_KIND.map((l, k) => `<button class="chip${k ? '' : ' on'}" data-fkind="${esc(l)}">${esc(l)}</button>`).join('')}</div>
     <button class="go" id="finGo" style="width:100%;margin-top:10px">Proposer un WOD adapté</button><p class="status" id="finMsg" role="status"></p></div>`;
 }
+const coachStarted = c => !!c && (Object.values(c.done || {}).some(Boolean) || Object.values(c.sets || {}).some(v => v > 0));
 function renderSeance() {
   const saved = read(COACH, null);
-  if (!saved || !saved.seance) { $('seanceOut').innerHTML = ''; return; }
+  // Séance préparée un jour passé mais pas encore commencée : c'est celle d'aujourd'hui.
+  if (saved && saved.seance && saved.day && saved.day < isoDay() && !coachStarted(saved) && !saved.logged) { saved.day = isoDay(); writeRaw(COACH, saved); }
+  const prev = window.prevBar ? prevBar() : '';
+  if (!saved || !saved.seance) { $('seanceOut').innerHTML = prev; return; }
   const s = saved.seance, done = saved.done || {};
   let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
   const warm = saved.warm || s.echauffement || '';
@@ -190,7 +196,7 @@ function renderSeance() {
   if (s.conseils) h += `<p class="small muted">${esc(s.conseils)}</p>`;
   h += `<div class="card"><label class="small muted" for="sessNote"><b>Note de séance</b> (ressenti, douleur, matériel…)</label><textarea id="sessNote" rows="2" style="margin-top:6px" placeholder="Ex. épaule gauche raide sur le développé, salle bondée">${esc(saved.note || '')}</textarea></div>`;
   h += '<button class="dark" id="finish" style="width:100%;padding:14px;margin-top:6px">Séance terminée → noter</button>';
-  $('seanceOut').innerHTML = h;
+  $('seanceOut').innerHTML = prev + h;
 }
 $('seanceOut').addEventListener('click', async e => {
   const t = e.target;
@@ -245,7 +251,7 @@ function autoLogPast() {
   if (!started || Object.keys(logs()).some(k => k.slice(0, 10) === c.day)) return;
   const type = TYPE_LOG[c.seance.type] || 'CrossFit';
   saveEntry(c.day + ' / ' + type, { rating: '?', result: c.seance.titre + '\n' + sessionLines(c).join('\n') + '\n(noté automatiquement : ajoute la difficulté)' });
-  c.autoLogged = true; write(COACH, c);
+  c.autoLogged = true; writeRaw(COACH, c);
 }
 function slotOf(i) { return document.querySelector(`.ex[data-i="${i}"] .slot`); }
 function updateCoach(fn) { const saved = read(COACH, null); if (!saved) return; fn(saved); write(COACH, saved); }
@@ -321,6 +327,7 @@ $('seanceOut').addEventListener('click', e => {
   const [i, k] = b.dataset.set.split(':').map(Number), saved = read(COACH, null); if (!saved) return;
   const x = saved.seance.exercices[i], n = setCount(x), cur = saved.done && saved.done[i] ? n : (saved.sets || {})[i] || 0;
   const next = k < cur ? k : k + 1;
+  if (saved.day < isoDay() && !saved.logged && !saved.autoLogged) saved.day = isoDay();
   saved.sets = { ...(saved.sets || {}), [i]: next }; saved.done = { ...(saved.done || {}), [i]: next >= n }; write(COACH, saved);
   paintSets(i, next, n);
   if (next <= cur) return;
@@ -331,6 +338,7 @@ $('seanceOut').addEventListener('click', e => {
 $('seanceOut').addEventListener('change', e => {
   const i = e.target.dataset.done; if (i === undefined) return;
   const saved = read(COACH, null), n = setCount(saved.seance.exercices[i]);
+  if (saved.day < isoDay() && !saved.logged && !saved.autoLogged) saved.day = isoDay();
   saved.done = { ...(saved.done || {}), [i]: e.target.checked }; saved.sets = { ...(saved.sets || {}), [i]: e.target.checked ? n : 0 }; write(COACH, saved);
   paintSets(+i, e.target.checked ? n : 0, n);
 });
@@ -347,7 +355,7 @@ function renderDayPanel() {
     ${ks.length ? ks.map(k => `<div class="entry"><b>${esc(k.slice(13))}</b> <span class="muted small">difficulté ${esc(L[k].rating)}/10</span><div class="small" style="white-space:pre-line">${esc(L[k].result)}</div>
       <div class="row" style="margin-top:6px"><button data-dedit="${esc(k)}" style="padding:5px 10px">Modifier</button><button class="danger" data-ddel="${esc(k)}" style="padding:5px 10px">Supprimer</button></div></div>`).join('')
       : `<p class="small muted" style="margin:6px 0 0">${selDay > isoDay() ? 'Jour à venir.' : 'Rien de noté ce jour-là.'}</p>`}
-    ${c && c.day === selDay && c.seance ? '<button id="dayOpen" style="width:100%;margin-top:8px">Voir la séance préparée ce jour-là</button>' : ''}
+    ${c && c.day === selDay && c.seance ? `<button id="dayOpen" style="width:100%;margin-top:8px">${selDay === isoDay() ? 'Voir ma séance du jour' : 'Voir la séance de ce jour-là'}</button>` : ''}
     ${selDay <= isoDay() ? `<button class="go" id="dayAdd" style="width:100%;margin-top:8px">+ Noter une séance pour ce jour</button>` : ''}`;
 }
 $('week').addEventListener('click', e => { const d = e.target.closest('[data-day]'); if (!d) return; selDay = selDay === d.dataset.day ? null : d.dataset.day; renderWeek(); });

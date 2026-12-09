@@ -21,6 +21,7 @@ $('logSave').onclick = () => {
   if (!logEditKey) { let n = 2; while (all[key]) key = day + ' / ' + $('logType').value + ' ' + n++; }
   if (logEditKey && logEditKey !== key) saveEntry(logEditKey, null);
   saveEntry(key, { rating: String(logRating), result: text });
+  if (!logEditKey) { const c = read(COACH, null); if (c && c.seance && c.day === day && coachStarted(c)) { c.logged = true; write(COACH, c); } }
   $('logSheet').classList.remove('on');
   renderHistory(); renderWeek(); if (window.renderProgram) renderProgram();
 };

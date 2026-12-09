@@ -153,6 +153,8 @@ function applyReview() {
 }
 function startPlan(items, rev) {
   autoLogPast();
+  if (!keepCurrent()) return;
+  stashCoach();
   const wodBox = $('bReview').querySelector('[data-rwod]'), wod = rev && rev.wod && (!wodBox || wodBox.checked) ? rev.wod : null;
   const p = plan(), kindLabel = (KIND_OPTS.find(k => k[0] === p.kind) || KIND_OPTS[0])[1];
   const coached = rev && !rev.local && !rev.kept;

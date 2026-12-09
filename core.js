@@ -1,7 +1,10 @@
 // Fondations : stockage, dates, onglets, appel au script Google, écran allumé.
 const $ = id => document.getElementById(id);
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const writeHooks = {};
+const write = (k, v) => { if (writeHooks[k]) v = writeHooks[k](v) ?? v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Écriture sans déclencher de synchro (corrections automatiques, copie reçue du cloud).
+const writeRaw = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const isoDay = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -76,7 +79,7 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-const APP_VERSION = '9 déc. 2026 · v15';
+const APP_VERSION = '9 déc. 2026 · v16';
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => {
