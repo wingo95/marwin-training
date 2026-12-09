@@ -30,7 +30,7 @@ function renderBuilder() {
   const p = plan();
   $('bKind').innerHTML = KIND_OPTS.map(([v, l]) => `<button class="chip${p.kind === v ? ' on' : ''}" data-kind="${v}">${l}</button>`).join('');
   $('bList').innerHTML = p.items.length ? p.items.map((x, i) => { const last = lastPerf(x.nom); return `<div class="bitem" data-i="${i}">
-      <div class="row"><span class="num">${i + 1}</span><b class="grow">${esc(x.nom)}</b><button data-up="${i}" ${i ? '' : 'disabled'} aria-label="Monter">▲</button><button data-down="${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="Descendre">▼</button><button class="danger" data-rm="${i}" aria-label="Retirer">✕</button></div>
+      <div class="row"><span class="num">${i + 1}</span>${x.photo ? `<img class="bthumb" src="${esc(x.photo)}" alt="">` : ''}<b class="grow">${esc(x.nom)}${x.machine && x.machine !== x.nom ? `<span class="small muted" style="display:block;font-weight:500">${esc(x.machine)}</span>` : ''}</b><button data-up="${i}" ${i ? '' : 'disabled'} aria-label="Monter">▲</button><button data-down="${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="Descendre">▼</button><button class="danger" data-rm="${i}" aria-label="Retirer">✕</button></div>
       <div class="bfields"><label>Séries<input type="number" inputmode="numeric" min="1" max="12" data-f="series" value="${esc(x.series)}"></label><label>Reps<input data-f="reps" value="${esc(x.reps)}"></label><label>Charge<input data-f="charge" value="${esc(x.charge)}" placeholder="ex. 70 kg"></label></div>
       ${last ? `<p class="small muted" style="margin:4px 0 0">Dernière fois (${esc(dayLabel(last.day).toLowerCase())}) : ${last.series} × ${esc(last.reps)} à ${esc(last.charge)}</p>` : ''}</div>`; }).join('')
     : '<p class="small muted" style="margin:0">Ajoute les exercices que tu comptes faire, dans l’ordre.</p>';
@@ -97,7 +97,7 @@ $('propose').addEventListener('click', async e => {
     if (coachReady === null || coachReady === undefined) await checkCoach();
     if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
     const prof = coachProfile();
-    const r = await callScript({ action: 'review', plan: p.items, kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
+    const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
     if (!r.ok || !r.review) throw new Error(r.error || 'réponse invalide');
     review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = review.verdict === 'valide' ? 'Séance validée par le coach.' : 'Le coach propose des ajustements : coche ceux que tu gardes.';
   } catch (err) {
@@ -133,7 +133,7 @@ function applyReview() {
     const o = x.origine != null ? p.items[x.origine] : null;
     if (x.statut === 'ajoute') { if (on(`[data-rx="${i}"]`)) out.push(x); return; }
     if (x.origine != null) used.add(x.origine);
-    out.push(x.statut === 'modifie' && !on(`[data-rx="${i}"]`) && o ? o : x);
+    out.push(x.statut === 'modifie' && !on(`[data-rx="${i}"]`) && o ? o : (o && o.photo ? { ...x, photo: o.photo, machine: o.machine } : x));
   });
   // Exercices d'origine dont le retrait est refusé (ou oubliés par l'analyse) : remis à leur place.
   p.items.forEach((o, i) => { if (!used.has(i) && !removed.has(i)) out.splice(Math.min(i, out.length), 0, o); });
@@ -152,5 +152,23 @@ function startPlan(items, rev) {
   review = null; renderBuilder(); renderSeance();
   $('seanceOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+// Photo d'une machine : le coach reconnaît le matériel et ajoute l'exercice avec réglages et charge.
+$('bPhoto').onclick = () => $('bPhotoIn').click();
+$('bPhotoIn').onchange = async () => {
+  const f = $('bPhotoIn').files[0]; $('bPhotoIn').value = ''; if (!f) return;
+  const msg = $('bPhotoMsg'); msg.className = 'status'; msg.textContent = 'Reconnaissance de la machine… (10 à 20 s)'; $('bPhoto').disabled = true;
+  try {
+    const im = await loadImage(f), full = shrink(im, 1024, 0.72), thumb = shrink(im, 480, 0.6);
+    if (coachReady === null || coachReady === undefined) await checkCoach();
+    if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
+    const r = await callScript({ action: 'machine', image: full.split(',')[1], mime: 'image/jpeg', ask: $('bSearch').value.trim(), others: plan().items.map(x => x.nom) });
+    if (!r.ok || !r.exercice) throw new Error(r.error || 'réponse invalide');
+    const x = r.exercice, p = plan();
+    p.items.push({ nom: x.nom, g: '', muscles_principaux: x.muscles_principaux || [], muscles_secondaires: x.muscles_secondaires || [], series: x.series || 3, reps: x.reps || '10-12', charge: x.charge || '', repos_s: +x.repos_s || 90, consigne: x.consigne || '', recherche_video: x.recherche_video || '', photo: thumb, machine: r.machine || '' });
+    savePlan(p); review = null; $('bSearch').value = ''; renderBuilder();
+    msg.className = 'status ok'; msg.textContent = 'Ajouté : ' + x.nom + (r.machine ? ' (' + r.machine + ')' : '') + (r.confiance === 'faible' ? ' · reconnaissance incertaine, vérifie le nom' : '');
+  } catch (err) { msg.className = 'status warn'; msg.textContent = 'Échec : ' + err.message + '. Tu peux écrire le nom de la machine dans la recherche.'; }
+  finally { $('bPhoto').disabled = false; }
+};
 typeHooks.push(renderBuilder);
 renderBuilder();

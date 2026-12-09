@@ -95,6 +95,7 @@ button.mini{padding:4px 10px;margin-left:4px}.pconf{display:grid;grid-template-c
 /* Séries */
 .sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.set{min-width:52px;padding:6px 8px;border-radius:12px;display:flex;flex-direction:column;align-items:center;line-height:1.1}.set small{font-size:.68rem;color:var(--muted);font-weight:650}
 .set.on{background:var(--lime);border-color:var(--lime)}.set.on small{color:var(--ink)}.warnbox{border:2px solid #f0b8a8;background:#fff6f3}
+.bthumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}.exphoto{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:8px}
 /* Suivi */
 .entry{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:.92rem}.entry:first-child{border-top:0}.entry b{white-space:normal}
 table.stats{width:100%;border-collapse:collapse;font-size:.9rem}table.stats td,table.stats th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -130,7 +131,8 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
       <p class="grp">Compter comme</p><div class="chips" id="bKind"></div>
       <div class="row" style="margin-top:12px"><b class="grow">Mes exercices</b><span class="small muted" id="bCount"></span></div>
       <div id="bList" style="margin-top:6px"></div>
-      <div class="row" style="margin-top:10px"><button class="dark grow" id="bOpen">+ Ajouter des exercices</button><button class="danger" id="bClear">Vider</button></div>
+      <div class="row" style="margin-top:10px"><button class="dark grow" id="bOpen">+ Ajouter des exercices</button><button class="dark" id="bPhoto" aria-label="Photo d’une machine">📷 Machine</button><button class="danger" id="bClear">Vider</button></div>
+      <input type="file" id="bPhotoIn" accept="image/*" hidden><p class="status" id="bPhotoMsg" role="status"></p>
       <div id="bPicker" class="picker" hidden>
         <input id="bSearch" type="search" placeholder="Rechercher ou taper un exercice perso…">
         <div class="chips" id="bGroups" style="margin-top:8px"></div>

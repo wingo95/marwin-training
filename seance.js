@@ -150,6 +150,7 @@ function exCard(x, i, done, prevSup, saved) {
     <div class="exhead"><span class="num">${i + 1}</span><div><b>${esc(x.nom)}</b>${x.superset_avec_suivant ? '<span class="tag">enchaîné avec le suivant</span>' : ''}
     <div class="dose"><span>${esc(x.series)} × ${esc(x.reps)}</span><span class="load">${esc(x.charge)}</span>${x.repos_s ? '<span>repos ' + mmss(x.repos_s) + '</span>' : ''}</div>
     ${orig ? `<div class="was">Remplace « ${esc(orig.nom)} »${x.pourquoi ? ' : ' + esc(x.pourquoi) : ''} · <a href="#" data-undo="${i}">revenir</a></div>` : ''}</div></div>
+    ${x.photo ? `<img class="exphoto" src="${esc(x.photo)}" alt="${esc(x.machine || x.nom)}">` : ''}
     <div class="exbody">${muscleMap(x.muscles_principaux || [], x.muscles_secondaires || [])}<div>${muscleLegend(x.muscles_principaux || [], x.muscles_secondaires || [])}<p class="tipx">${esc(x.consigne || '')}</p></div></div>
     ${note ? `<div class="exnote">✎ ${esc(note)}</div>` : ''}
     <div class="exact">${x.repos_s ? `<button data-rest="${x.repos_s}">⏱ Repos ${mmss(x.repos_s)}</button>` : ''}<a class="demo" href="${video}" target="_blank" rel="noopener">▶ Démo</a>
