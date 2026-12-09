@@ -1,5 +1,5 @@
 // Hors ligne : réseau d'abord (mises à jour immédiates), cache en secours si pas de réseau ou réseau trop lent.
-const cacheName = 'marwin-v12';
+const cacheName = 'marwin-v13';
 const assets = ["./", "./index.html", "./core.js", "./audio.js", "./muscles.js", "./timer.js", "./sync.js", "./templates.js", "./seance.js", "./catalog.js", "./builder.js", "./programme.js", "./repas.js", "./suivi.js", "./manifest.webmanifest", "./icon.png", "./voix.json"];
 self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(cacheName); await c.addAll(assets.map(a => new Request(a, { cache: 'reload' }))); await self.skipWaiting(); })()));
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== cacheName) await caches.delete(k); await self.clients.claim(); })()));

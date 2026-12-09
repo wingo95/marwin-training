@@ -75,6 +75,14 @@ $('builder').addEventListener('input', e => {
 });
 
 // Analyse : coach IA si disponible, sinon contrôle simple (durée, équilibre, charges manquantes).
+// WOD de fin sans IA : 8 à 15 min selon le temps restant, sur la zone la moins travaillée, sans sauts.
+function localWod(items, dur) {
+  const min = Math.max(8, Math.min(15, dur - estMin(items))), z = zoneOf(items.map(x => x.nom + ' ' + (x.muscles_principaux || []).join(' ')).join(' '));
+  const mv = (nom, reps, charge, m, s2 = []) => ({ nom, reps, charge, muscles_principaux: m, muscles_secondaires: s2, recherche_video: nom + ' technique' });
+  if (z === 'haut') return { format: 'AMRAP', duree_min: min, description: 'Jambes et cardio pour finir sans recharger le haut du corps.', mouvements: [mv('Rameur', '250 m', '', ['quadriceps', 'dorsaux']), mv('Goblet squat', '12', '16 kg', ['quadriceps', 'fessiers']), mv('Relevés de genoux', '10', '', ['abdominaux'])] };
+  if (z === 'bas') return { format: 'AMRAP', duree_min: min, description: 'Haut du corps et gainage, les jambes ont déjà donné.', mouvements: [mv('SkiErg', '200 m', '', ['dorsaux', 'triceps']), mv('Pompes', '10', '', ['pectoraux', 'triceps']), mv('Rowing haltère', '10/côté', '16 kg', ['dorsaux', 'haut_du_dos'])] };
+  return { format: 'EMOM', duree_min: min, tours: min, travail_s: 60, description: 'Minute impaire : rameur ; minute paire : gainage.', mouvements: [mv('Rameur', '12 cal', '', ['quadriceps', 'dorsaux']), mv('Planche', '40 s', '', ['abdominaux', 'obliques'])] };
+}
 function localReview(items, dur) {
   const est = estMin(items), push = items.filter(x => (x.muscles_principaux || []).some(m => ['pectoraux', 'deltoides_anterieurs', 'triceps'].includes(m))).length,
     pull = items.filter(x => (x.muscles_principaux || []).some(m => ['dorsaux', 'haut_du_dos', 'biceps', 'deltoides_posterieurs'].includes(m))).length,
@@ -85,7 +93,7 @@ function localReview(items, dur) {
   if (pull >= 2 && push === 0) points.push('Que du tirage : pense à pousser à la prochaine séance.');
   if (noLoad) points.push(`${noLoad} exercice${noLoad > 1 ? 's' : ''} sans charge : note-la pour suivre ta progression.`);
   return { verdict: points.length ? 'ameliore' : 'valide', local: true, resume: points.length ? 'Contrôle rapide sans IA : quelques points à regarder.' : 'Contrôle rapide sans IA : durée et équilibre corrects.', points,
-    exercices: items.map((x, i) => ({ ...x, statut: 'garde', origine: i, raison: '' })), retires: [] };
+    exercices: items.map((x, i) => ({ ...x, statut: 'garde', origine: i, raison: '' })), retires: [], wod: localWod(items, dur), wod_pourquoi: 'Finisher calculé sur le temps restant et la zone la moins travaillée.' };
 }
 $('propose').addEventListener('click', async e => {
   if (pick.type !== 'perso') return;
@@ -99,7 +107,7 @@ $('propose').addEventListener('click', async e => {
     const prof = coachProfile();
     const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
     if (!r.ok || !r.review) throw new Error(r.error || 'réponse invalide');
-    review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = review.verdict === 'valide' ? 'Séance validée par le coach.' : 'Le coach propose des ajustements : coche ceux que tu gardes.';
+    review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = (review.verdict === 'valide' ? 'Séance validée par le coach' : 'Le coach propose des ajustements') + (review.wod ? ', avec un WOD de fin : coche ce que tu gardes.' : '.');
   } catch (err) {
     review = localReview(p.items, dur); $('seanceMsg').className = 'status warn'; $('seanceMsg').textContent = 'Coach IA indisponible (' + err.message + ') : contrôle rapide à la place.';
   } finally { btn.disabled = false; }
@@ -121,6 +129,8 @@ function renderReview() {
   box.innerHTML = `<div class="review"><div class="row"><span class="grade ${r.verdict === 'valide' ? 'gA' : 'gC'} big">${r.verdict === 'valide' ? '✓' : '✎'}</span><div class="grow"><b>${r.verdict === 'valide' ? 'Séance validée' : 'Séance à ajuster'}</b><div class="small">${esc(r.resume)}</div></div></div>
     ${(r.points || []).length ? `<ul class="small" style="margin:8px 0;padding-left:18px">${r.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.local ? '' : exs + rets}
+    ${r.wod ? `<label class="ritem ajoute"><input type="checkbox" data-rwod checked><div class="grow"><b>WOD de fin · ${esc(WOD_LABEL[(r.wod.format || '').toUpperCase()] || r.wod.format)} ${esc(r.wod.duree_min || '')} min</b> <span class="rtag">＋ proposé</span>
+      <div class="small">${esc(r.wod.description || '')}</div><ul class="small" style="margin:4px 0;padding-left:18px">${(r.wod.mouvements || []).map(m => `<li>${esc(m.reps)} ${esc(m.nom)}${m.charge ? ' · ' + esc(m.charge) : ''}</li>`).join('')}</ul>${r.wod_pourquoi ? `<div class="small">→ ${esc(r.wod_pourquoi)}</div>` : ''}</div></label>` : ''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">${changes && !r.local ? '<button class="go grow" id="rApply">Appliquer la sélection et commencer</button><button class="grow" id="rKeep">Garder ma version</button>' : `<button class="go grow" id="rApply">Commencer la séance</button>`}</div></div>`;
 }
 function applyReview() {
@@ -141,13 +151,14 @@ function applyReview() {
 }
 function startPlan(items, rev) {
   autoLogPast();
+  const wodBox = $('bReview').querySelector('[data-rwod]'), wod = rev && rev.wod && (!wodBox || wodBox.checked) ? rev.wod : null;
   const p = plan(), kindLabel = (KIND_OPTS.find(k => k[0] === p.kind) || KIND_OPTS[0])[1];
   const coached = rev && !rev.local && !rev.kept;
   const seance = { titre: 'Ma séance · ' + kindLabel, type: p.kind, objectif: coached ? (rev.verdict === 'valide' ? 'Validée par le coach' : 'Ajustée par le coach') : 'Composée par toi',
     duree_min: +$('dur').value, echauffement: p.warm || '5 min de cardio léger, mobilité des articulations du jour, puis 2 séries de montée en charge sur le premier exercice.',
     exercices: items.map(x => ({ ...x, consigne: x.consigne || '', recherche_video: x.recherche_video || x.nom + ' technique', repos_s: +x.repos_s || 90 })),
     conseils: rev && rev.resume && !rev.local ? rev.resume : '' };
-  if (p.wod) seance.echauffement += '\nWOD / cardio prévu : ' + p.wod;
+  if (wod) seance.wod = wod; else if (p.wod) seance.echauffement += '\nWOD / cardio prévu : ' + p.wod;
   write(COACH, { seance, source: coached ? 'perso-coach' : 'perso', created: Date.now(), day: isoDay(), done: {}, ...(p.warm ? { warm: p.warm } : {}) });
   review = null; renderBuilder(); renderSeance();
   $('seanceOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
