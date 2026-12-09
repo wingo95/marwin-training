@@ -57,5 +57,11 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./offline.js').catch(() => {});
+const APP_VERSION = '9 déc. 2026 · v10';
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

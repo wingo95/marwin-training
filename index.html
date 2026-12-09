@@ -92,6 +92,9 @@ button.mini{padding:4px 10px;margin-left:4px}.pconf{display:grid;grid-template-c
 /* Jour sélectionné */
 .day{cursor:pointer}.day.sel{outline:3px solid var(--lime);outline-offset:1px}#dayPanel{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
 #dayPanel .entry{margin-top:8px}.warnline{background:#fff3cd;border-radius:10px;padding:8px 10px;font-size:.88rem;margin-top:8px}
+/* Séries */
+.sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.set{min-width:52px;padding:6px 8px;border-radius:12px;display:flex;flex-direction:column;align-items:center;line-height:1.1}.set small{font-size:.68rem;color:var(--muted);font-weight:650}
+.set.on{background:var(--lime);border-color:var(--lime)}.set.on small{color:var(--ink)}.warnbox{border:2px solid #f0b8a8;background:#fff6f3}
 /* Suivi */
 .entry{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:.92rem}.entry:first-child{border-top:0}.entry b{white-space:normal}
 table.stats{width:100%;border-collapse:collapse;font-size:.9rem}table.stats td,table.stats th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -106,6 +109,8 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 
 <!-- ============ SÉANCE ============ -->
 <section class="tab" id="t-seance">
+  <div class="card warnbox" id="cloudBanner" hidden><b>Cloud non connecté</b> : coach IA et sauvegarde désactivés sur cet appareil.
+    <input id="qLink" type="url" placeholder="Colle ici ton lien de connexion" style="margin-top:8px"><button class="go" id="qConnect" style="width:100%;margin-top:8px">Connecter</button><p class="small muted" id="qMsg" style="margin:6px 0 0"></p></div>
   <div class="card">
     <div class="row"><b class="grow" id="weekTitle">Cette semaine</b><span class="small muted" id="weekCount"></span><button class="mini" id="wPrev" aria-label="Semaine précédente">◀</button><button class="mini" id="wNext" aria-label="Semaine suivante">▶</button></div>
     <div class="week" id="week"></div>
@@ -223,6 +228,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
     <div class="row" style="margin-top:8px"><button id="importText">Importer le texte collé</button></div>
     <p class="status" id="syncMsg" role="status"></p>
   </details>
+  <p class="small muted" style="text-align:center" id="appVersion"></p>
 </section>
 </main>
 

@@ -140,6 +140,7 @@ function applyReview() {
   return out;
 }
 function startPlan(items, rev) {
+  autoLogPast();
   const p = plan(), kindLabel = (KIND_OPTS.find(k => k[0] === p.kind) || KIND_OPTS[0])[1];
   const coached = rev && !rev.local && !rev.kept;
   const seance = { titre: 'Ma séance · ' + kindLabel, type: p.kind, objectif: coached ? (rev.verdict === 'valide' ? 'Validée par le coach' : 'Ajustée par le coach') : 'Composée par toi',

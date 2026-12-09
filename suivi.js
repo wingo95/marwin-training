@@ -71,8 +71,16 @@ function cloudState() {
 }
 syncHooks.state.push(cloudState);
 syncHooks.journal.push(() => { if (document.body.dataset.tab === 'suivi') renderHistory(); });
+function normLink(v) { v = String(v || '').trim(); const m = v.match(/#connect=(.+)$/); if (m) { try { v = decodeURIComponent(m[1]); } catch (e) {} } return v; }
+$('qConnect').onclick = () => {
+  const url = normLink($('qLink').value);
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(url)) { $('qMsg').textContent = 'Lien invalide : colle le lien complet que je t’ai envoyé.'; return; }
+  write(CLOUD, { url, lastSync: 0, error: '' }); $('qLink').value = ''; $('qMsg').textContent = '';
+  cloudState(); renderCloudBanner(); syncNow(); checkCoach().then(coachUi);
+  $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = 'Cloud connecté : coach IA et sauvegarde actifs.';
+};
 $('cloudConnect').onclick = () => {
-  const url = $('cloudLink').value.trim();
+  const url = normLink($('cloudLink').value);
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(url)) { $('cloudLink').setCustomValidity('Lien invalide'); $('cloudLink').reportValidity(); $('cloudLink').setCustomValidity(''); return; }
   write(CLOUD, { url, lastSync: 0, error: '' }); $('cloudLink').value = ''; syncNow(); checkCoach().then(coachUi);
 };
@@ -155,6 +163,7 @@ $('prepaRestart').onclick = () => { if (!confirm('Recommencer la prépa HYROX à
 tabHooks.suivi = () => { renderHistory(); cloudState(); coachUi(); backupState(); renderPrepaInfo(); };
 
 // Démarrage
+$('appVersion').textContent = 'Version ' + APP_VERSION;
 const justConnected = connectFromHash();
 showTab(justConnected ? 'suivi' : location.hash.slice(1) || 'seance');
 cloudState();

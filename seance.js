@@ -83,6 +83,7 @@ function planSummary(p) {
     (p.wod ? '\nWOD ' + p.wod.format + ' ' + (p.wod.duree_min || '') + ' min : ' + p.wod.description + ' ' + p.wod.mouvements.map(m => m.reps + ' ' + m.nom + ' (' + m.charge + ')').join(', ') : '');
 }
 $('propose').onclick = async () => {
+  autoLogPast();
   const type = pick.type || 'crossfit', btn = $('propose');
   btn.disabled = true; $('seanceMsg').className = 'status'; $('seanceMsg').textContent = 'Préparation de ta séance…';
   let seance = null, source = 'modele', note = '';
@@ -154,6 +155,7 @@ function exCard(x, i, done, prevSup, saved) {
     <div class="exact">${x.repos_s ? `<button data-rest="${x.repos_s}">⏱ Repos ${mmss(x.repos_s)}</button>` : ''}<a class="demo" href="${video}" target="_blank" rel="noopener">▶ Démo</a>
     <button data-note="${i}">✎ Note</button><button data-alt="${i}">⇄ Alternative</button>
     <label class="check"><input type="checkbox" data-done="${i}"${done ? ' checked' : ''}> Fait</label></div>
+    <div class="sets" data-sets="${i}">${Array.from({ length: setCount(x) }, (_, k) => `<button class="set${k < (done ? setCount(x) : (saved.sets || {})[i] || 0) ? ' on' : ''}" data-set="${i}:${k}"><b>${k + 1}</b><small>${esc(x.reps)}</small></button>`).join('')}</div>
     <div class="slot"></div></article>`;
 }
 function renderSeance() {
@@ -185,17 +187,32 @@ $('seanceOut').addEventListener('click', e => {
   const w = e.target.closest('[data-wod]');
   if (w) { const [m, c] = JSON.parse(w.dataset.wod); timerReset(); T.mode = m; T.cfg[m] = { ...T.cfg[m], ...c }; saveT(); goTab('chrono'); return; }
   if (e.target.id === 'finish') {
-    const saved = read(COACH, null), s = saved.seance, done = saved.done || {};
-    const notes = saved.notes || {}, orig = saved.orig || {};
-    const lines = (s.exercices || []).map((x, i) => (done[i] ? '✓ ' : '') + x.nom + ' : ' + x.series + ' × ' + x.reps + ' à ' + x.charge + (orig[i] ? ' (au lieu de ' + orig[i].nom + ')' : '') + (notes[i] ? ' — note : ' + notes[i] : ''));
+    const saved = read(COACH, null), s = saved.seance, lines = sessionLines(saved);
     if (s.wod) lines.push('WOD ' + (WOD_LABEL[(s.wod.format || '').toUpperCase()] || '') + ' : score = ');
     const laps = T.run && T.run.mode === 'chrono' && T.run.laps && T.run.laps.length ? T.run.laps : null;
     if (laps) lines.push('Splits : ' + laps.map((t, i) => (i + 1) + ') ' + mmss(t - (laps[i - 1] || 0))).join(', ') + ' · total ' + mmss(laps[laps.length - 1]));
-    if (saved.warm) lines.unshift('Échauffement : ' + saved.warm);
-    if (saved.note) lines.push('Note : ' + saved.note);
     openLog({ type: TYPE_LOG[s.type] || 'CrossFit', text: s.titre + '\n' + lines.join('\n') });
   }
 });
+const setCount = x => Math.max(1, Math.min(12, parseInt(x.series, 10) || 1));
+function sessionLines(saved) {
+  const s = saved.seance, done = saved.done || {}, sets = saved.sets || {}, notes = saved.notes || {}, orig = saved.orig || {};
+  const lines = (s.exercices || []).map((x, i) => { const n = setCount(x), k = done[i] ? n : (sets[i] || 0);
+    return (k >= n ? '✓ ' : '') + x.nom + ' : ' + x.series + ' × ' + x.reps + ' à ' + x.charge + (k && k < n ? ' (' + k + '/' + n + ' séries)' : '') + (orig[i] ? ' (au lieu de ' + orig[i].nom + ')' : '') + (notes[i] ? ' — note : ' + notes[i] : ''); });
+  if (saved.warm) lines.unshift('Échauffement : ' + saved.warm);
+  if (saved.note) lines.push('Note : ' + saved.note);
+  return lines;
+}
+// Séance d'un jour passé, commencée (séries ou exercices cochés) mais jamais notée : enregistrée automatiquement.
+function autoLogPast() {
+  const c = read(COACH, null);
+  if (!c || !c.seance || !c.day || c.day >= isoDay() || c.autoLogged) return;
+  const started = Object.values(c.done || {}).some(Boolean) || Object.values(c.sets || {}).some(v => v > 0);
+  if (!started || Object.keys(logs()).some(k => k.slice(0, 10) === c.day)) return;
+  const type = TYPE_LOG[c.seance.type] || 'CrossFit';
+  saveEntry(c.day + ' / ' + type, { rating: '?', result: c.seance.titre + '\n' + sessionLines(c).join('\n') + '\n(noté automatiquement : ajoute la difficulté)' });
+  c.autoLogged = true; write(COACH, c);
+}
 function slotOf(i) { return document.querySelector(`.ex[data-i="${i}"] .slot`); }
 function updateCoach(fn) { const saved = read(COACH, null); if (!saved) return; fn(saved); write(COACH, saved); }
 $('seanceOut').addEventListener('click', async e => {
@@ -260,10 +277,28 @@ $('seanceOut').addEventListener('click', e => {
   if (e.target.id === 'warmSave') { const v = $('warmText').value.trim().slice(0, 500); updateCoach(sv => { if (v) sv.warm = v; else delete sv.warm; }); renderSeance(); }
 });
 $('seanceOut').addEventListener('input', e => { if (e.target.id === 'sessNote') updateCoach(sv => { sv.note = e.target.value.slice(0, 600); }); });
+function paintSets(i, k, n) {
+  document.querySelectorAll(`[data-sets="${i}"] .set`).forEach((b, j) => b.classList.toggle('on', j < k));
+  const card = document.querySelector(`.ex[data-i="${i}"]`); if (!card) return;
+  card.classList.toggle('done', k >= n); const cb = card.querySelector('[data-done]'); if (cb) cb.checked = k >= n;
+}
+$('seanceOut').addEventListener('click', e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  const [i, k] = b.dataset.set.split(':').map(Number), saved = read(COACH, null); if (!saved) return;
+  const x = saved.seance.exercices[i], n = setCount(x), cur = saved.done && saved.done[i] ? n : (saved.sets || {})[i] || 0;
+  const next = k < cur ? k : k + 1;
+  saved.sets = { ...(saved.sets || {}), [i]: next }; saved.done = { ...(saved.done || {}), [i]: next >= n }; write(COACH, saved);
+  paintSets(i, next, n);
+  if (next <= cur) return;
+  const last = i === saved.seance.exercices.length - 1 && next >= n;
+  if (x.superset_avec_suivant) return;
+  if (!last && +x.repos_s > 0) startRest(+x.repos_s);
+});
 $('seanceOut').addEventListener('change', e => {
   const i = e.target.dataset.done; if (i === undefined) return;
-  const saved = read(COACH, null); saved.done = { ...(saved.done || {}), [i]: e.target.checked }; write(COACH, saved);
-  e.target.closest('.ex').classList.toggle('done', e.target.checked);
+  const saved = read(COACH, null), n = setCount(saved.seance.exercices[i]);
+  saved.done = { ...(saved.done || {}), [i]: e.target.checked }; saved.sets = { ...(saved.sets || {}), [i]: e.target.checked ? n : 0 }; write(COACH, saved);
+  paintSets(+i, e.target.checked ? n : 0, n);
 });
 // Détail d'un jour : séances notées (modifier / supprimer), séance prévue, ajout pour ce jour.
 const LOG_TYPES = { crossfit: 'CrossFit', muscu: 'Muscu', hyrox: 'HYROX', perso: 'Muscu' };
@@ -298,6 +333,7 @@ function recentDone(days = 7) {
   return Object.entries(logs()).filter(([k]) => k.slice(0, 10) >= lim).sort(([a], [b]) => a.localeCompare(b))
     .map(([k, e]) => ({ date: k.slice(0, 10), type: k.slice(13).replace(/ \d+$/, ''), text: String(e.result || '').replace(/\s+/g, ' ').slice(0, 220) }));
 }
-tabHooks.seance = () => { renderWeek(); };
+tabHooks.seance = () => { autoLogPast(); renderWeek(); renderCloudBanner(); };
+function renderCloudBanner() { const b = $('cloudBanner'); if (b) b.hidden = !!cloud(); }
 syncHooks.journal.push(renderWeek);
 renderSeance();
