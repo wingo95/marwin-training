@@ -159,6 +159,14 @@ function exCard(x, i, done, prevSup, saved) {
     <div class="sets" data-sets="${i}">${Array.from({ length: setCount(x) }, (_, k) => `<button class="set${k < (done ? setCount(x) : (saved.sets || {})[i] || 0) ? ' on' : ''}" data-set="${i}:${k}"><b>${k + 1}</b><small>${esc(x.reps)}</small></button>`).join('')}</div>
     <div class="slot"></div></article>`;
 }
+const FIN_MIN = [['', 'Auto'], ['6', '6 min'], ['10', '10 min'], ['15', '15 min']];
+const FIN_KIND = ['Le coach choisit', 'Cardio', 'Abdos / gainage', 'Jambes', 'Haut du corps'];
+function finCard(other) {
+  return `<div class="card" id="finCard"><b>${other ? 'Autre WOD' : 'Envie d’un WOD pour finir ?'}</b><p class="small muted" style="margin:4px 0 8px">Le coach l’adapte à ce que tu as réellement fait (séries cochées, notes).</p>
+    <div class="chips">${FIN_MIN.map(([v, l], k) => `<button class="chip${k ? '' : ' on'}" data-fmin="${v}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:6px">${FIN_KIND.map((l, k) => `<button class="chip${k ? '' : ' on'}" data-fkind="${esc(l)}">${esc(l)}</button>`).join('')}</div>
+    <button class="go" id="finGo" style="width:100%;margin-top:10px">Proposer un WOD adapté</button><p class="status" id="finMsg" role="status"></p></div>`;
+}
 function renderSeance() {
   const saved = read(COACH, null);
   if (!saved || !saved.seance) { $('seanceOut').innerHTML = ''; return; }
@@ -174,14 +182,39 @@ function renderSeance() {
     h += `<div class="wod"><h3>WOD · ${esc(lab)}</h3><p class="small" style="margin:0 0 6px;color:#cfe0d6">${esc(w.description || '')}</p><ul style="padding-left:18px;margin:6px 0">` +
       w.mouvements.map(mv => `<li><b>${esc(mv.reps)}</b> ${esc(mv.nom)} — <span style="color:var(--lime)">${esc(mv.charge || '')}</span> <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(mv.recherche_video || mv.nom)}" target="_blank" rel="noopener" style="color:#fff">▶</a></li>`).join('') +
       `</ul><div style="background:#fff;border-radius:12px;padding:8px;margin-top:8px">${muscleMap([...new Set(w.mouvements.flatMap(x => x.muscles_principaux || []))], [...new Set(w.mouvements.flatMap(x => x.muscles_secondaires || []))])}</div>
-      <button class="go" data-wod='${esc(JSON.stringify([m, c]))}'>⏱ Lancer le chrono ${esc(MODE_NAMES[m])}</button></div>`;
-  }
+      ${saved.wodWhy ? `<p class="small" style="margin:8px 0 0;color:#cfe0d6">→ ${esc(saved.wodWhy)}</p>` : ''}
+      <button class="go" data-wod='${esc(JSON.stringify([m, c]))}'>⏱ Lancer le chrono ${esc(MODE_NAMES[m])}</button>
+      <div class="row" style="margin-top:8px"><button class="grow" id="finOther">↻ Autre WOD</button><button class="grow" id="finDrop">✕ Retirer le WOD</button></div><div id="finBoxSlot"></div></div>`;
+  } else h += finCard();
   if (s.retour_au_calme) h += `<div class="warm"><b>Retour au calme.</b> ${esc(s.retour_au_calme)}</div>`;
   if (s.conseils) h += `<p class="small muted">${esc(s.conseils)}</p>`;
   h += `<div class="card"><label class="small muted" for="sessNote"><b>Note de séance</b> (ressenti, douleur, matériel…)</label><textarea id="sessNote" rows="2" style="margin-top:6px" placeholder="Ex. épaule gauche raide sur le développé, salle bondée">${esc(saved.note || '')}</textarea></div>`;
   h += '<button class="dark" id="finish" style="width:100%;padding:14px;margin-top:6px">Séance terminée → noter</button>';
   $('seanceOut').innerHTML = h;
 }
+$('seanceOut').addEventListener('click', async e => {
+  const t = e.target;
+  const fm = t.closest('[data-fmin]'), fk = t.closest('[data-fkind]');
+  if (fm || fk) { const el = fm || fk; el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === el)); return; }
+  if (t.id === 'finDrop') { updateCoach(sv => { delete sv.seance.wod; delete sv.wodWhy; }); renderSeance(); return; }
+  if (t.id === 'finOther') { $('finBoxSlot').innerHTML = finCard(true); return; }
+  if (t.id !== 'finGo') return;
+  const box = $('finCard'), minutes = +(box.querySelector('[data-fmin].on') || {}).dataset?.fmin || 0, kind = (box.querySelector('[data-fkind].on') || {}).dataset?.fkind || '';
+  const saved = read(COACH, null); if (!saved) return;
+  const elapsed = saved.created ? Math.round((Date.now() - saved.created) / 60000) : 0, left = Math.max(6, Math.min(20, (saved.seance.duree_min || 60) - elapsed));
+  t.disabled = true; $('finMsg').className = 'status'; $('finMsg').textContent = 'Le coach adapte ton WOD… (10 à 20 s)';
+  let wod = null, why = '', note = '';
+  try {
+    if (await coachGate()) {
+      const r = await callScript({ action: 'finisher', lines: sessionLines(saved), minutes, left, kind: kind === FIN_KIND[0] ? '' : kind, ask: saved.note || '' });
+      if (r.ok && r.wod) { wod = r.wod; why = r.pourquoi || ''; } else note = r.error || 'erreur';
+    } else note = cloud() ? 'coach IA non activé' : 'cloud non connecté';
+  } catch (err) { note = err.message; }
+  if (!wod) { wod = localWod(saved.seance.exercices || [], saved.seance.duree_min || 60, minutes || left, kind); why = 'WOD simple proposé sans IA (' + note + ').'; }
+  updateCoach(sv => { sv.seance.wod = wod; sv.wodWhy = why; });
+  renderSeance();
+  const w = document.querySelector('#seanceOut .wod'); if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('seanceOut').addEventListener('click', e => {
   const r = e.target.closest('[data-rest]');
   if (r) { unlockAudio(); startRest(Number(r.dataset.rest)); return; }

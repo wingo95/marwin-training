@@ -76,8 +76,10 @@ $('builder').addEventListener('input', e => {
 
 // Analyse : coach IA si disponible, sinon contrôle simple (durée, équilibre, charges manquantes).
 // WOD de fin sans IA : 8 à 15 min selon le temps restant, sur la zone la moins travaillée, sans sauts.
-function localWod(items, dur) {
-  const min = Math.max(8, Math.min(15, dur - estMin(items))), z = zoneOf(items.map(x => x.nom + ' ' + (x.muscles_principaux || []).join(' ')).join(' '));
+function localWod(items, dur, minutes, kind) {
+  const min = minutes || Math.max(8, Math.min(15, dur - estMin(items)));
+  let z = zoneOf(items.map(x => x.nom + ' ' + (x.muscles_principaux || []).join(' ')).join(' '));
+  if (kind === 'Jambes') z = 'haut'; else if (kind === 'Haut du corps') z = 'bas'; else if (kind === 'Cardio' || kind === 'Abdos / gainage') z = 'mixte';
   const mv = (nom, reps, charge, m, s2 = []) => ({ nom, reps, charge, muscles_principaux: m, muscles_secondaires: s2, recherche_video: nom + ' technique' });
   if (z === 'haut') return { format: 'AMRAP', duree_min: min, description: 'Jambes et cardio pour finir sans recharger le haut du corps.', mouvements: [mv('Rameur', '250 m', '', ['quadriceps', 'dorsaux']), mv('Goblet squat', '12', '16 kg', ['quadriceps', 'fessiers']), mv('Relevés de genoux', '10', '', ['abdominaux'])] };
   if (z === 'bas') return { format: 'AMRAP', duree_min: min, description: 'Haut du corps et gainage, les jambes ont déjà donné.', mouvements: [mv('SkiErg', '200 m', '', ['dorsaux', 'triceps']), mv('Pompes', '10', '', ['pectoraux', 'triceps']), mv('Rowing haltère', '10/côté', '16 kg', ['dorsaux', 'haut_du_dos'])] };
@@ -107,7 +109,7 @@ $('propose').addEventListener('click', async e => {
     const prof = coachProfile();
     const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
     if (!r.ok || !r.review) throw new Error(r.error || 'réponse invalide');
-    review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = (review.verdict === 'valide' ? 'Séance validée par le coach' : 'Le coach propose des ajustements') + (review.wod ? ', avec un WOD de fin : coche ce que tu gardes.' : '.');
+    review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = (review.verdict === 'valide' ? 'Séance validée par le coach' : 'Le coach propose des ajustements') + ' : coche ce que tu gardes.';
   } catch (err) {
     review = localReview(p.items, dur); $('seanceMsg').className = 'status warn'; $('seanceMsg').textContent = 'Coach IA indisponible (' + err.message + ') : contrôle rapide à la place.';
   } finally { btn.disabled = false; }
@@ -129,8 +131,8 @@ function renderReview() {
   box.innerHTML = `<div class="review"><div class="row"><span class="grade ${r.verdict === 'valide' ? 'gA' : 'gC'} big">${r.verdict === 'valide' ? '✓' : '✎'}</span><div class="grow"><b>${r.verdict === 'valide' ? 'Séance validée' : 'Séance à ajuster'}</b><div class="small">${esc(r.resume)}</div></div></div>
     ${(r.points || []).length ? `<ul class="small" style="margin:8px 0;padding-left:18px">${r.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.local ? '' : exs + rets}
-    ${r.wod ? `<label class="ritem ajoute"><input type="checkbox" data-rwod checked><div class="grow"><b>WOD de fin · ${esc(WOD_LABEL[(r.wod.format || '').toUpperCase()] || r.wod.format)} ${esc(r.wod.duree_min || '')} min</b> <span class="rtag">＋ proposé</span>
-      <div class="small">${esc(r.wod.description || '')}</div><ul class="small" style="margin:4px 0;padding-left:18px">${(r.wod.mouvements || []).map(m => `<li>${esc(m.reps)} ${esc(m.nom)}${m.charge ? ' · ' + esc(m.charge) : ''}</li>`).join('')}</ul>${r.wod_pourquoi ? `<div class="small">→ ${esc(r.wod_pourquoi)}</div>` : ''}</div></label>` : ''}
+    ${r.wod ? `<label class="ritem ajoute"><input type="checkbox" data-rwod><div class="grow"><b>Ajouter ce WOD dès maintenant · ${esc(WOD_LABEL[(r.wod.format || '').toUpperCase()] || r.wod.format)} ${esc(r.wod.duree_min || '')} min</b> <span class="rtag">＋ proposé</span>
+      <div class="small">${esc(r.wod.description || '')}</div><ul class="small" style="margin:4px 0;padding-left:18px">${(r.wod.mouvements || []).map(m => `<li>${esc(m.reps)} ${esc(m.nom)}${m.charge ? ' · ' + esc(m.charge) : ''}</li>`).join('')}</ul>${r.wod_pourquoi ? `<div class="small">→ ${esc(r.wod_pourquoi)}</div>` : ''}<div class="small muted">Sinon, tu pourras en demander un à la fin, adapté à ce que tu auras fait.</div></div></label>` : ''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">${changes && !r.local ? '<button class="go grow" id="rApply">Appliquer la sélection et commencer</button><button class="grow" id="rKeep">Garder ma version</button>' : `<button class="go grow" id="rApply">Commencer la séance</button>`}</div></div>`;
 }
 function applyReview() {
