@@ -35,15 +35,21 @@ function renderPrepaInfo() {
     : `<b>Semaine ${s.prepa.semaine}/12 · phase ${s.prepa.phase}</b><br>Prochaine séance : ${s.prepa.seance}/3 · ${kinds[s.prepa.seance - 1]} (${i} séance${i > 1 ? 's' : ''} faite${i > 1 ? 's' : ''} sur 36)<div class="prog"><i style="width:${i / 36 * 100}%"></i></div>`;
   if ($('prepaState')) $('prepaState').textContent = done ? 'Programme terminé.' : `Semaine ${s.prepa.semaine}/12, séance ${s.prepa.seance}/3 · ${i}/36 séances faites` + (prepaStart() ? ' depuis le ' + prepaStart().split('-').reverse().join('/') : '') + '.';
 }
+let weekOffset = 0, selDay = null;
+const DAY_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+function shownMonday() { const m = mondayOf(new Date()); m.setDate(m.getDate() + 7 * weekOffset); return m; }
 function renderWeek() {
-  const mon = mondayOf(new Date()), all = Object.keys(logs()), names = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  const mon = shownMonday(), all = Object.keys(logs());
   let n = 0;
-  $('week').innerHTML = names.map((nm, d) => {
+  $('weekTitle').textContent = weekOffset === 0 ? 'Cette semaine' : weekOffset === -1 ? 'Semaine dernière' : 'Semaine du ' + mon.getDate() + '/' + pad(mon.getMonth() + 1);
+  $('wNext').disabled = weekOffset >= 0;
+  $('week').innerHTML = DAY_SHORT.map((nm, d) => {
     const day = new Date(mon); day.setDate(mon.getDate() + d);
     const iso = isoDay(day), ks = all.filter(k => k.slice(0, 10) === iso); n += ks.length;
-    return `<div class="day${ks.length ? ' done' : ''}${iso === isoDay() ? ' today' : ''}"><b>${nm}</b>${ks.map(k => KIND_ABBR[kindOf(k)]).join(' ')}</div>`;
+    return `<div class="day${ks.length ? ' done' : ''}${iso === isoDay() ? ' today' : ''}${iso === selDay ? ' sel' : ''}" data-day="${iso}"><b>${nm}</b>${ks.map(k => KIND_ABBR[kindOf(k)]).join(' ')}</div>`;
   }).join('');
-  $('weekCount').textContent = n + ' séance' + (n > 1 ? 's' : '');
+  $('weekCount').textContent = n + ' séance' + (n > 1 ? 's' : '') + ' ';
+  renderDayPanel();
   if (!pick.type) setType(settings().lastType || 'crossfit');
   renderPrepaInfo();
   if (window.renderWeekPlan) renderWeekPlan();
@@ -259,6 +265,39 @@ $('seanceOut').addEventListener('change', e => {
   const saved = read(COACH, null); saved.done = { ...(saved.done || {}), [i]: e.target.checked }; write(COACH, saved);
   e.target.closest('.ex').classList.toggle('done', e.target.checked);
 });
+// Détail d'un jour : séances notées (modifier / supprimer), séance prévue, ajout pour ce jour.
+const LOG_TYPES = { crossfit: 'CrossFit', muscu: 'Muscu', hyrox: 'HYROX', perso: 'Muscu' };
+function renderDayPanel() {
+  const box = $('dayPanel');
+  if (!selDay) { box.hidden = true; return; }
+  const ks = Object.keys(logs()).filter(k => k.slice(0, 10) === selDay).sort(), L = logs();
+  const plan = window.plannedFor ? plannedFor(selDay) : null, c = read(COACH, null);
+  box.hidden = false;
+  box.innerHTML = `<div class="row"><b class="grow">${esc(dayLabel(selDay))}</b><button class="mini" id="dayClose" aria-label="Fermer">✕</button></div>
+    ${plan ? `<p class="small" style="margin:6px 0 0">Prévu : <b>${esc(plan.titre)}</b></p>` : ''}
+    ${ks.length ? ks.map(k => `<div class="entry"><b>${esc(k.slice(13))}</b> <span class="muted small">difficulté ${esc(L[k].rating)}/10</span><div class="small" style="white-space:pre-line">${esc(L[k].result)}</div>
+      <div class="row" style="margin-top:6px"><button data-dedit="${esc(k)}" style="padding:5px 10px">Modifier</button><button class="danger" data-ddel="${esc(k)}" style="padding:5px 10px">Supprimer</button></div></div>`).join('')
+      : `<p class="small muted" style="margin:6px 0 0">${selDay > isoDay() ? 'Jour à venir.' : 'Rien de noté ce jour-là.'}</p>`}
+    ${c && c.day === selDay && c.seance ? '<button id="dayOpen" style="width:100%;margin-top:8px">Voir la séance préparée ce jour-là</button>' : ''}
+    ${selDay <= isoDay() ? `<button class="go" id="dayAdd" style="width:100%;margin-top:8px">+ Noter une séance pour ce jour</button>` : ''}`;
+}
+$('week').addEventListener('click', e => { const d = e.target.closest('[data-day]'); if (!d) return; selDay = selDay === d.dataset.day ? null : d.dataset.day; renderWeek(); });
+$('wPrev').onclick = () => { weekOffset--; selDay = null; renderWeek(); };
+$('wNext').onclick = () => { if (weekOffset < 0) { weekOffset++; selDay = null; renderWeek(); } };
+$('dayPanel').addEventListener('click', e => {
+  const t = e.target, ed = t.closest('[data-dedit]'), del = t.closest('[data-ddel]');
+  if (t.id === 'dayClose') { selDay = null; renderWeek(); return; }
+  if (ed) { const k = ed.dataset.dedit, en = logs()[k]; openLog({ key: k, day: k.slice(0, 10), type: k.slice(13).replace(/ \d+$/, ''), text: en.result, rating: en.rating }); return; }
+  if (del && confirm('Supprimer cette séance ?')) { saveEntry(del.dataset.ddel, null); renderWeek(); if (window.renderProgram) renderProgram(); return; }
+  if (t.id === 'dayAdd') { const plan = window.plannedFor ? plannedFor(selDay) : null; openLog({ day: selDay, type: plan ? LOG_TYPES[plan.type] || 'CrossFit' : 'CrossFit', text: plan ? plan.titre + '\n' : '' }); return; }
+  if (t.id === 'dayOpen') { $('seanceOut').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+});
+// Résumé des séances réellement faites (pour adapter le programme et la séance du jour).
+function recentDone(days = 7) {
+  const since = new Date(); since.setDate(since.getDate() - days); const lim = isoDay(since);
+  return Object.entries(logs()).filter(([k]) => k.slice(0, 10) >= lim).sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, e]) => ({ date: k.slice(0, 10), type: k.slice(13).replace(/ \d+$/, ''), text: String(e.result || '').replace(/\s+/g, ' ').slice(0, 220) }));
+}
 tabHooks.seance = () => { renderWeek(); };
 syncHooks.journal.push(renderWeek);
 renderSeance();

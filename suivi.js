@@ -22,7 +22,7 @@ $('logSave').onclick = () => {
   if (logEditKey && logEditKey !== key) saveEntry(logEditKey, null);
   saveEntry(key, { rating: String(logRating), result: text });
   $('logSheet').classList.remove('on');
-  renderHistory();
+  renderHistory(); renderWeek(); if (window.renderProgram) renderProgram();
 };
 $('addEntry').onclick = () => openLog({});
 
@@ -77,6 +77,20 @@ $('cloudConnect').onclick = () => {
   write(CLOUD, { url, lastSync: 0, error: '' }); $('cloudLink').value = ''; syncNow(); checkCoach().then(coachUi);
 };
 $('cloudSync').onclick = () => syncNow();
+// Connexion en un geste : https://…/marwin-training/#connect=<lien Apps Script>
+function connectFromHash() {
+  const m = location.hash.match(/^#connect=(.+)$/); if (!m) return false;
+  history.replaceState(null, '', location.pathname);
+  let url = ''; try { url = decodeURIComponent(m[1]); } catch (e) {}
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(url)) { alert('Lien de connexion invalide.'); return false; }
+  write(CLOUD, { url, lastSync: 0, error: '' }); return true;
+}
+$('cloudShare').onclick = async () => {
+  const c = cloud(); if (!c) return;
+  const link = location.origin + location.pathname + '#connect=' + encodeURIComponent(c.url);
+  try { await navigator.clipboard.writeText(link); alert('Lien copié. Ouvre-le sur l’autre appareil (ou dans l’app installée) pour la connecter. Garde-le privé.'); }
+  catch (e) { prompt('Copie ce lien (privé) :', link); }
+};
 $('cloudOff2').onclick = () => { if (confirm('Déconnecter cet appareil du cloud ? Tes données restent sur le téléphone et dans le Google Sheet.')) { localStorage.removeItem(CLOUD); localStorage.removeItem(QUEUE); localStorage.removeItem(MQUEUE); cloudState(); } };
 
 // Coach
@@ -141,6 +155,7 @@ $('prepaRestart').onclick = () => { if (!confirm('Recommencer la prépa HYROX à
 tabHooks.suivi = () => { renderHistory(); cloudState(); coachUi(); backupState(); renderPrepaInfo(); };
 
 // Démarrage
-showTab(location.hash.slice(1) || 'seance');
+const justConnected = connectFromHash();
+showTab(justConnected ? 'suivi' : location.hash.slice(1) || 'seance');
 cloudState();
 if (cloud()) { syncNow(); checkCoach().then(coachUi); }

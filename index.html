@@ -89,6 +89,9 @@ button.mini{padding:4px 10px;margin-left:4px}.pconf{display:grid;grid-template-c
 .pstate{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 8px;background:#eef3f0;margin-left:4px}.pstate.ok{background:#dff3e4;color:#22663b}.pstate.now{background:var(--lime);color:var(--ink)}.pstate.miss{background:#fde1da;color:var(--warn)}
 .day .plan{display:block;margin-top:2px;font-weight:800;color:var(--ink);opacity:.55}
 .warmedit textarea{margin-top:6px}
+/* Jour sélectionné */
+.day{cursor:pointer}.day.sel{outline:3px solid var(--lime);outline-offset:1px}#dayPanel{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#dayPanel .entry{margin-top:8px}.warnline{background:#fff3cd;border-radius:10px;padding:8px 10px;font-size:.88rem;margin-top:8px}
 /* Suivi */
 .entry{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:.92rem}.entry:first-child{border-top:0}.entry b{white-space:normal}
 table.stats{width:100%;border-collapse:collapse;font-size:.9rem}table.stats td,table.stats th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -104,8 +107,9 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <!-- ============ SÉANCE ============ -->
 <section class="tab" id="t-seance">
   <div class="card">
-    <div class="row"><b class="grow">Cette semaine</b><span class="small muted" id="weekCount"></span></div>
+    <div class="row"><b class="grow" id="weekTitle">Cette semaine</b><span class="small muted" id="weekCount"></span><button class="mini" id="wPrev" aria-label="Semaine précédente">◀</button><button class="mini" id="wNext" aria-label="Semaine suivante">▶</button></div>
     <div class="week" id="week"></div>
+    <div id="dayPanel" hidden></div>
   </div>
   <div class="card" id="program"></div>
   <div class="card">
@@ -202,7 +206,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
   </details>
   <details class="set" id="setCloud"><summary>Cloud Google Sheets</summary>
     <div id="cloudOff"><label>Lien de connexion</label><input id="cloudLink" type="url" placeholder="https://script.google.com/macros/s/…/exec?k=…" autocomplete="off"><div class="row" style="margin-top:8px"><button class="go" id="cloudConnect">Connecter</button></div></div>
-    <div id="cloudOn" hidden><div class="row" style="margin-top:8px"><button id="cloudSync">Synchroniser maintenant</button><button class="danger" id="cloudOff2">Déconnecter cet appareil</button></div></div>
+    <div id="cloudOn" hidden><div class="row" style="margin-top:8px"><button id="cloudSync">Synchroniser maintenant</button><button id="cloudShare">Lien pour un autre appareil</button><button class="danger" id="cloudOff2">Déconnecter cet appareil</button></div></div>
   </details>
   <details class="set" id="setCoach"><summary>Coach IA (Claude)</summary>
     <p class="status" id="coachState"></p>
