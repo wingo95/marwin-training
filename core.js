@@ -42,6 +42,22 @@ function goTab(t) { if (location.hash !== '#' + t) location.hash = t; else showT
 // Script Google (cloud + coach + repas)
 const CLOUD = 'marwin.cloud';
 const cloud = () => read(CLOUD, null);
+// Lien cloud gardé aussi dans IndexedDB + stockage « persistant » : si iOS vide le localStorage, l'app se reconnecte seule.
+function kvDb() { return new Promise((res, rej) => { const r = indexedDB.open('marwin', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function kvSet(k, v) { const db = await kvDb(); return new Promise(r => { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); t.oncomplete = r; t.onerror = r; }); }
+async function kvGet(k) { const db = await kvDb(); return new Promise(r => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(undefined); }); }
+writeHooks[CLOUD] = v => { kvSet('cloud', v && v.url ? { url: v.url } : null).catch(() => {}); return v; };
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+window.addEventListener('load', async () => {
+  try {
+    const c = cloud();
+    if (c && c.url) { kvSet('cloud', { url: c.url }).catch(() => {}); return; }
+    const b = await kvGet('cloud');
+    if (!b || !LINK_RE.test(b.url || '')) return;
+    writeRaw(CLOUD, { url: b.url, lastSync: 0, error: '' });
+    try { syncNow(); cloudState(); renderCloudBanner(); if (window.livePull) livePull(); } catch (e) {}
+  } catch (e) {}
+});
 // Lien de connexion : accepte le lien Apps Script brut ou le lien …/#connect=… ; demandé au moment où on en a besoin.
 const LINK_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/;
 function normLink(v) { v = String(v || '').trim(); const m = v.match(/#connect=(.+)$/); if (m) { try { v = decodeURIComponent(m[1]); } catch (e) {} } return v; }
@@ -79,7 +95,7 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-const APP_VERSION = '9 déc. 2026 · v16';
+const APP_VERSION = '11 déc. 2026 · v17';
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => {

@@ -99,7 +99,7 @@ $('cloudShare').onclick = async () => {
   try { await navigator.clipboard.writeText(link); alert('Lien copié. Ouvre-le sur l’autre appareil (ou dans l’app installée) pour la connecter. Garde-le privé.'); }
   catch (e) { prompt('Copie ce lien (privé) :', link); }
 };
-$('cloudOff2').onclick = () => { if (confirm('Déconnecter cet appareil du cloud ? Tes données restent sur le téléphone et dans le Google Sheet.')) { localStorage.removeItem(CLOUD); localStorage.removeItem(QUEUE); localStorage.removeItem(MQUEUE); cloudState(); } };
+$('cloudOff2').onclick = () => { if (confirm('Déconnecter cet appareil du cloud ? Tes données restent sur le téléphone et dans le Google Sheet.')) { localStorage.removeItem(CLOUD); kvSet('cloud', null).catch(() => {}); localStorage.removeItem(QUEUE); localStorage.removeItem(MQUEUE); cloudState(); } };
 
 // Coach
 function coachUi() {
