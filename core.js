@@ -95,7 +95,7 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
-const APP_VERSION = '11 déc. 2026 · v17';
+const APP_VERSION = '15 déc. 2026 · v18';
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' }).then(reg => {

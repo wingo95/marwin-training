@@ -79,7 +79,7 @@ function templateFor(type) {
   return TEMPLATES.crossfit[weekDone().crossfit % 3];
 }
 function planSummary(p) {
-  return p.titre + ' — ' + (p.objectif || '') + '\n' + (p.exercices || []).map(x => '- ' + x.nom + ' : ' + x.series + ' × ' + x.reps + ' à ' + x.charge + (x.repos_s ? ', repos ' + x.repos_s + ' s' : '')).join('\n') +
+  return p.titre + ' — ' + (p.objectif || '') + '\n' + (p.exercices || []).map(x => '- ' + x.nom + ' : ' + x.series + ' × ' + x.reps + (x.charge ? ' à ' + x.charge : '') + (x.repos_s ? ', repos ' + x.repos_s + ' s' : '')).join('\n') +
     (p.wod ? '\nWOD ' + p.wod.format + ' ' + (p.wod.duree_min || '') + ' min : ' + p.wod.description + ' ' + p.wod.mouvements.map(m => m.reps + ' ' + m.nom + ' (' + m.charge + ')').join(', ') : '');
 }
 $('propose').onclick = async () => {
@@ -151,12 +151,12 @@ function exCard(x, i, done, prevSup, saved) {
   return `<article class="ex${x.superset_avec_suivant || prevSup ? ' superset' : ''}${done ? ' done' : ''}" data-i="${i}">
     <div class="exhead"><span class="num">${i + 1}</span><div><b>${esc(x.nom)}</b>${x.superset_avec_suivant ? '<span class="tag">enchaîné avec le suivant</span>' : ''}
     <div class="dose"><span>${esc(x.series)} × ${esc(x.reps)}</span><span class="load">${esc(x.charge)}</span>${x.repos_s ? '<span>repos ' + mmss(x.repos_s) + '</span>' : ''}</div>
-    ${orig ? `<div class="was">Remplace « ${esc(orig.nom)} »${x.pourquoi ? ' : ' + esc(x.pourquoi) : ''} · <a href="#" data-undo="${i}">revenir</a></div>` : ''}</div></div>
+    ${orig ? (x.ajuste ? `<div class="was">Ajusté par toi · prévu : « ${esc(orig.nom)} » ${esc(orig.series)} × ${esc(orig.reps)}${orig.charge ? ' à ' + esc(orig.charge) : ''} · <a href="#" data-undo="${i}">revenir</a></div>` : `<div class="was">Remplace « ${esc(orig.nom)} »${x.pourquoi ? ' : ' + esc(x.pourquoi) : ''} · <a href="#" data-undo="${i}">revenir</a></div>`) : (x.ajoute ? `<div class="was">Ajouté par toi · <a href="#" data-exdel="${i}">retirer</a></div>` : '')}</div></div>
     ${x.photo ? `<img class="exphoto" src="${esc(x.photo)}" alt="${esc(x.machine || x.nom)}">` : ''}
-    <div class="exbody">${muscleMap(x.muscles_principaux || [], x.muscles_secondaires || [])}<div>${muscleLegend(x.muscles_principaux || [], x.muscles_secondaires || [])}<p class="tipx">${esc(x.consigne || '')}</p></div></div>
+    ${(x.muscles_principaux || []).length || (x.muscles_secondaires || []).length ? `<div class="exbody">${muscleMap(x.muscles_principaux || [], x.muscles_secondaires || [])}<div>${muscleLegend(x.muscles_principaux || [], x.muscles_secondaires || [])}<p class="tipx">${esc(x.consigne || '')}</p></div></div>` : (x.consigne ? `<p class="tipx">${esc(x.consigne)}</p>` : '')}
     ${note ? `<div class="exnote">✎ ${esc(note)}</div>` : ''}
     <div class="exact">${x.repos_s ? `<button data-rest="${x.repos_s}">⏱ Repos ${mmss(x.repos_s)}</button>` : ''}<a class="demo" href="${video}" target="_blank" rel="noopener">▶ Démo</a>
-    <button data-note="${i}">✎ Note</button><button data-alt="${i}">⇄ Alternative</button>
+    <button data-adj="${i}">✎ Ajuster</button><button data-note="${i}">✎ Note</button><button data-alt="${i}">⇄ Alternative</button>
     <label class="check"><input type="checkbox" data-done="${i}"${done ? ' checked' : ''}> Fait</label></div>
     <div class="sets" data-sets="${i}">${Array.from({ length: setCount(x) }, (_, k) => `<button class="set${k < (done ? setCount(x) : (saved.sets || {})[i] || 0) ? ' on' : ''}" data-set="${i}:${k}"><b>${k + 1}</b><small>${esc(x.reps)}</small></button>`).join('')}</div>
     <div class="slot"></div></article>`;
@@ -167,7 +167,8 @@ function finCard(other) {
   return `<div class="card" id="finCard"><b>${other ? 'Autre WOD' : 'Envie d’un WOD pour finir ?'}</b><p class="small muted" style="margin:4px 0 8px">Le coach l’adapte à ce que tu as réellement fait (séries cochées, notes).</p>
     <div class="chips">${FIN_MIN.map(([v, l], k) => `<button class="chip${k ? '' : ' on'}" data-fmin="${v}">${l}</button>`).join('')}</div>
     <div class="chips" style="margin-top:6px">${FIN_KIND.map((l, k) => `<button class="chip${k ? '' : ' on'}" data-fkind="${esc(l)}">${esc(l)}</button>`).join('')}</div>
-    <button class="go" id="finGo" style="width:100%;margin-top:10px">Proposer un WOD adapté</button><p class="status" id="finMsg" role="status"></p></div>`;
+    <button class="go" id="finGo" style="width:100%;margin-top:10px">Proposer un WOD adapté</button><p class="status" id="finMsg" role="status"></p>
+    <button id="finOwn" style="width:100%;margin-top:4px">✍️ J’écris mon WOD</button><div id="finOwnSlot"></div></div>`;
 }
 const coachStarted = c => !!c && (Object.values(c.done || {}).some(Boolean) || Object.values(c.sets || {}).some(v => v > 0));
 function renderSeance() {
@@ -182,6 +183,8 @@ function renderSeance() {
   h += `<div class="warm"><div class="row" style="align-items:flex-start"><div class="grow"><b>Échauffement${saved.warm ? ' fait' : ''}.</b> ${esc(warm) || '<span class="muted">non noté</span>'}</div><button class="mini" id="warmEdit">✎</button></div><div class="warmedit" id="warmBox" hidden><textarea id="warmText" rows="2" placeholder="Ce que tu as fait comme échauffement">${esc(saved.warm || '')}</textarea><button class="go" id="warmSave" style="width:100%;margin-top:6px">Enregistrer l’échauffement</button></div></div>`;
   h += '</div>';
   (s.exercices || []).forEach((x, i) => { h += exCard(x, i, done[i], i > 0 && s.exercices[i - 1].superset_avec_suivant, saved); });
+  if ((saved.skipped || []).length) h += `<p class="small muted" style="margin:0 0 8px">Pas fait : ${saved.skipped.map((x, j) => `${esc(x.nom)} (<a href="#" data-unskip="${j}">remettre</a>)`).join(', ')}</p>`;
+  h += '<button id="exAdd" style="width:100%;margin:0 0 12px">+ Ajouter un exercice que j’ai fait</button><div id="exAddSlot"></div>';
   if (s.wod && s.wod.mouvements && s.wod.mouvements.length) {
     const [m, c] = wodTimer(s.wod), w = s.wod;
     const lab = (WOD_LABEL[(w.format || '').toUpperCase()] || w.format || 'WOD') + (w.duree_min ? ' ' + w.duree_min + ' min' : '');
@@ -190,7 +193,7 @@ function renderSeance() {
       `</ul><div style="background:#fff;border-radius:12px;padding:8px;margin-top:8px">${muscleMap([...new Set(w.mouvements.flatMap(x => x.muscles_principaux || []))], [...new Set(w.mouvements.flatMap(x => x.muscles_secondaires || []))])}</div>
       ${saved.wodWhy ? `<p class="small" style="margin:8px 0 0;color:#cfe0d6">→ ${esc(saved.wodWhy)}</p>` : ''}
       <button class="go" data-wod='${esc(JSON.stringify([m, c]))}'>⏱ Lancer le chrono ${esc(MODE_NAMES[m])}</button>
-      <div class="row" style="margin-top:8px"><button class="grow" id="finOther">↻ Autre WOD</button><button class="grow" id="finDrop">✕ Retirer le WOD</button></div><div id="finBoxSlot"></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="grow" id="wodAdj">✎ Ajuster</button><button class="grow" id="finOther">↻ Autre WOD</button><button class="grow" id="finDrop">✕ Retirer</button></div><div id="wodAdjSlot"></div><div id="finBoxSlot"></div></div>`;
   } else h += finCard();
   if (s.retour_au_calme) h += `<div class="warm"><b>Retour au calme.</b> ${esc(s.retour_au_calme)}</div>`;
   if (s.conseils) h += `<p class="small muted">${esc(s.conseils)}</p>`;
@@ -228,7 +231,7 @@ $('seanceOut').addEventListener('click', e => {
   if (w) { const [m, c] = JSON.parse(w.dataset.wod); timerReset(); T.mode = m; T.cfg[m] = { ...T.cfg[m], ...c }; saveT(); goTab('chrono'); return; }
   if (e.target.id === 'finish') {
     const saved = read(COACH, null), s = saved.seance, lines = sessionLines(saved);
-    if (s.wod) lines.push('WOD ' + (WOD_LABEL[(s.wod.format || '').toUpperCase()] || '') + ' : score = ');
+    if (s.wod) lines.push('WOD ' + (WOD_LABEL[(s.wod.format || '').toUpperCase()] || s.wod.format || '') + (s.wod.duree_min ? ' ' + s.wod.duree_min + ' min' : '') + ' : ' + (s.wod.mouvements || []).map(m => [m.reps, m.nom, m.charge ? '(' + m.charge + ')' : ''].filter(Boolean).join(' ')).join(', ') + (s.wod.ajuste ? ' [ajusté]' : '') + ' — score = ');
     const laps = T.run && T.run.mode === 'chrono' && T.run.laps && T.run.laps.length ? T.run.laps : null;
     if (laps) lines.push('Splits : ' + laps.map((t, i) => (i + 1) + ') ' + mmss(t - (laps[i - 1] || 0))).join(', ') + ' · total ' + mmss(laps[laps.length - 1]));
     openLog({ type: TYPE_LOG[s.type] || 'CrossFit', text: s.titre + '\n' + lines.join('\n') });
@@ -238,7 +241,8 @@ const setCount = x => Math.max(1, Math.min(12, parseInt(x.series, 10) || 1));
 function sessionLines(saved) {
   const s = saved.seance, done = saved.done || {}, sets = saved.sets || {}, notes = saved.notes || {}, orig = saved.orig || {};
   const lines = (s.exercices || []).map((x, i) => { const n = setCount(x), k = done[i] ? n : (sets[i] || 0);
-    return (k >= n ? '✓ ' : '') + x.nom + ' : ' + x.series + ' × ' + x.reps + ' à ' + x.charge + (k && k < n ? ' (' + k + '/' + n + ' séries)' : '') + (orig[i] ? ' (au lieu de ' + orig[i].nom + ')' : '') + (notes[i] ? ' — note : ' + notes[i] : ''); });
+    return (k >= n ? '✓ ' : '') + x.nom + ' : ' + x.series + ' × ' + x.reps + (x.charge ? ' à ' + x.charge : '') + (k && k < n ? ' (' + k + '/' + n + ' séries)' : '') + (orig[i] ? ' (au lieu de ' + orig[i].nom + ')' : '') + (notes[i] ? ' — note : ' + notes[i] : ''); });
+  if ((saved.skipped || []).length) lines.push('Pas fait : ' + saved.skipped.map(x => x.nom).join(', '));
   if (saved.warm) lines.unshift('Échauffement : ' + saved.warm);
   if (saved.note) lines.push('Note : ' + saved.note);
   return lines;

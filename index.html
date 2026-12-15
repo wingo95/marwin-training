@@ -28,6 +28,12 @@ main{padding:14px 14px calc(96px + env(safe-area-inset-bottom));max-width:720px;
 .tab{display:none}.tab.on{display:block}
 h2{font-size:1.25rem;margin:4px 0 10px;letter-spacing:-.01em}h3{font-size:1.05rem;margin:16px 0 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card[data-fold]>:first-child{position:relative;padding-right:34px;cursor:pointer}
+.card[data-fold]>:first-child::after{content:'';position:absolute;right:6px;top:50%;width:9px;height:9px;border-right:2.5px solid var(--muted,#6b7c74);border-bottom:2.5px solid var(--muted,#6b7c74);transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+.card[data-fold].folded>:first-child::after{transform:translateY(-35%) rotate(-45deg)}
+.card[data-fold].folded>:not(:first-child){display:none!important}
+.card[data-fold].folded{padding-bottom:12px}
+.card[data-fold].folded>:first-child{margin-bottom:0}
 .muted{color:var(--muted)}.small{font-size:.88rem}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.grp{margin:10px 0 5px;font-size:.78rem;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.chip{border-radius:999px;padding:7px 12px;font-size:.92rem}.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .status{font-weight:650;font-size:.9rem}.status.ok{color:var(--ok)}.status.warn{color:var(--warn)}
@@ -112,13 +118,13 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <section class="tab" id="t-seance">
   <div class="card warnbox" id="cloudBanner" hidden><b>Cloud non connecté</b> : coach IA et sauvegarde désactivés sur cet appareil.
     <input id="qLink" type="url" placeholder="Colle ici ton lien de connexion" style="margin-top:8px"><button class="go" id="qConnect" style="width:100%;margin-top:8px">Connecter</button><p class="small muted" id="qMsg" style="margin:6px 0 0"></p></div>
-  <div class="card">
+  <div class="card" data-fold="week">
     <div class="row"><b class="grow" id="weekTitle">Cette semaine</b><span class="small muted" id="weekCount"></span><button class="mini" id="wPrev" aria-label="Semaine précédente">◀</button><button class="mini" id="wNext" aria-label="Semaine suivante">▶</button></div>
     <div class="week" id="week"></div>
     <div id="dayPanel" hidden></div>
   </div>
-  <div class="card" id="program"></div>
-  <div class="card">
+  <div class="card" id="program" data-fold="prog"></div>
+  <div class="card" data-fold="types">
     <h2>Qu’est-ce que tu veux travailler aujourd’hui ?</h2>
     <div class="types">
       <button class="type" data-type="crossfit"><b>CrossFit</b><span>Full body + WOD</span></button>
@@ -167,12 +173,12 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 
 <!-- ============ REPAS ============ -->
 <section class="tab" id="t-repas">
-  <div class="card">
+  <div class="card" data-fold="mday">
     <div class="daynav"><button id="dPrev">◀</button><b id="dLabel"></b><button id="dNext">▶</button></div>
     <div class="game" id="game"></div>
     <div class="totals" id="totals"></div>
   </div>
-  <div class="card">
+  <div class="card" data-fold="meal">
     <h2>Qu’as-tu mangé ?</h2>
     <div class="chips" id="mealType"><button class="chip" data-m="Petit-déjeuner">Petit-déj</button><button class="chip" data-m="Déjeuner">Déjeuner</button><button class="chip" data-m="Collation">Collation</button><button class="chip" data-m="Dîner">Dîner</button></div>
     <button class="dark" id="photoBtn" style="width:100%;margin-top:10px;padding:14px">📷 Photo du plat</button>
@@ -183,14 +189,14 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
     <p class="status" id="mealMsg" role="status"></p>
   </div>
   <div class="card" id="mealList"></div>
-  <div class="card"><h2>Menu du jour</h2><div id="menuBox"></div><p class="status" id="menuMsg" role="status"></p></div>
+  <div class="card" data-fold="menu"><h2>Menu du jour</h2><div id="menuBox"></div><p class="status" id="menuMsg" role="status"></p></div>
 </section>
 
 <!-- ============ SUIVI ============ -->
 <section class="tab" id="t-suivi">
   <p class="status" id="cloudState"></p>
-  <div class="card"><h2>Suivi par semaine</h2><div id="stats"></div></div>
-  <div class="card">
+  <div class="card" data-fold="stats"><h2>Suivi par semaine</h2><div id="stats"></div></div>
+  <div class="card" data-fold="journal">
     <div class="row"><h2 class="grow" style="margin:0">Journal</h2><button id="addEntry">+ Ajouter</button></div>
     <div id="history"></div>
   </div>
@@ -264,11 +270,13 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <script src="sync.js"></script>
 <script src="templates.js"></script>
 <script src="seance.js"></script>
+<script src="adjust.js"></script>
 <script src="catalog.js"></script>
 <script src="builder.js"></script>
 <script src="live.js"></script>
 <script src="programme.js"></script>
 <script src="repas.js"></script>
 <script src="suivi.js"></script>
+<script src="fold.js"></script>
 </body>
 </html>
