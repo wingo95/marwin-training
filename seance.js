@@ -172,12 +172,20 @@ function finCard(other) {
     <button id="finOwn" style="width:100%;margin-top:4px">✍️ J’écris mon WOD</button><div id="finOwnSlot"></div></div>`;
 }
 const coachStarted = c => !!c && (Object.values(c.done || {}).some(Boolean) || Object.values(c.sets || {}).some(v => v > 0));
+// Séance terminée : notée depuis l'app, ou une entrée du journal de ce jour reprend son titre et a été écrite après sa création.
+function coachFinished(c) {
+  if (!c || !c.seance) return false;
+  if (c.logged || c.autoLogged) return true;
+  if (c.day < isoDay() && coachStarted(c) && Object.keys(logs()).some(k => k.slice(0, 10) === c.day)) return true;
+  const t = String(c.seance.titre || '').trim();
+  return Object.entries(logs()).some(([k, e]) => k.slice(0, 10) === c.day && ((t && String(e.result || '').trim().startsWith(t)) || (coachStarted(c) && e.updated && c.created && e.updated >= c.created)));
+}
 function renderSeance() {
   const saved = read(COACH, null);
   // Séance préparée un jour passé mais pas encore commencée : c'est celle d'aujourd'hui.
   if (saved && saved.seance && saved.day && saved.day < isoDay() && !coachStarted(saved) && !saved.logged) { saved.day = isoDay(); writeRaw(COACH, saved); }
   const prev = window.prevBar ? prevBar() : '';
-  if (!saved || !saved.seance) { $('seanceOut').innerHTML = prev; return; }
+  if (!saved || !saved.seance || coachFinished(saved)) { $('seanceOut').innerHTML = prev; return; }
   const s = saved.seance, done = saved.done || {};
   let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.lieu && saved.lieu.lieu !== 'salle' && typeof lieuLabel === 'function' ? ' · ' + lieuLabel(saved.lieu) : ''}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
   const warm = saved.warm || s.echauffement || '';
@@ -382,5 +390,5 @@ function recentDone(days = 7) {
 }
 tabHooks.seance = () => { autoLogPast(); renderWeek(); renderCloudBanner(); };
 function renderCloudBanner() { const b = $('cloudBanner'); if (b) b.hidden = !!cloud(); }
-syncHooks.journal.push(renderWeek);
+syncHooks.journal.push(renderWeek, renderSeance);
 renderSeance();
