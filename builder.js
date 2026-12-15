@@ -1,7 +1,7 @@
 // « Ma séance » : composer soi-même sa séance, puis analyse par le coach (validée ou améliorée : ajouts, retraits, modifications).
 const BUILD = 'marwin.builder';
 const KIND_OPTS = [['muscu', 'Muscu'], ['crossfit', 'CrossFit'], ['hyrox', 'HYROX']];
-let pickerGroup = Object.keys(CATALOG)[0], review = null;
+let pickerGroup = typeof lieuState === 'function' && lieuState().lieu !== 'salle' && CATALOG['Maison & élastiques'] ? 'Maison & élastiques' : Object.keys(CATALOG)[0], review = null;
 const plan = () => ({ items: [], kind: 'muscu', wod: '', warm: '', ...read(BUILD, {}) });
 const savePlan = p => write(BUILD, p);
 
@@ -107,7 +107,7 @@ $('propose').addEventListener('click', async e => {
     await coachGate();
     if (!coachReady) throw new Error(cloud() ? 'coach IA non activé' : 'cloud non connecté');
     const prof = coachProfile();
-    const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: $('ask').value.trim(), notes: prof.notes + '\n' + prof.refs });
+    const r = await callScript({ action: 'review', plan: p.items.map(({ photo, ...x }) => x), kind: (KIND_OPTS.find(k => k[0] === p.kind) || [])[1], duration: dur, wod: p.wod, warm: p.warm, ask: withLieu($('ask').value.trim()), notes: prof.notes + '\n' + prof.refs });
     if (!r.ok || !r.review) throw new Error(r.error || 'réponse invalide');
     review = r.review; $('seanceMsg').className = 'status ok'; $('seanceMsg').textContent = (review.verdict === 'valide' ? 'Séance validée par le coach' : 'Le coach propose des ajustements') + ' : coche ce que tu gardes.';
   } catch (err) {
@@ -163,7 +163,7 @@ function startPlan(items, rev) {
     exercices: items.map(x => ({ ...x, consigne: x.consigne || '', recherche_video: x.recherche_video || x.nom + ' technique', repos_s: +x.repos_s || 90 })),
     conseils: rev && rev.resume && !rev.local ? rev.resume : '' };
   if (wod) seance.wod = wod; else if (p.wod) seance.echauffement += '\nWOD / cardio prévu : ' + p.wod;
-  write(COACH, { seance, source: coached ? 'perso-coach' : 'perso', created: Date.now(), day: isoDay(), done: {}, ...(p.warm ? { warm: p.warm } : {}) });
+  write(COACH, { seance, source: coached ? 'perso-coach' : 'perso', created: Date.now(), day: isoDay(), done: {}, lieu: lieuState(), ...(p.warm ? { warm: p.warm } : {}) });
   review = null; renderBuilder(); renderSeance();
   $('seanceOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

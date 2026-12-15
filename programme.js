@@ -92,7 +92,7 @@ $('program').addEventListener('click', async e => {
     try {
       await coachGate();
       if (coachReady) {
-        const p = coachProfile(), req = { action: 'week', days: dates, done, notes: p.notes + '\n' + p.refs, ask: '' };
+        const p = coachProfile(), req = { action: 'week', days: dates, done, notes: p.notes + '\n' + p.refs, ask: lieuText() };
         let r = await callScript(req); if (!r.ok && /inexploitable/.test(r.error || '')) r = await callScript(req);
         if (r.ok && r.week) week = { ...r.week, source: 'ia' }; else note = r.error || 'erreur';
       } else note = cloud() ? 'coach IA non activé' : 'cloud non connecté';

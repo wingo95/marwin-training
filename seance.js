@@ -73,6 +73,7 @@ async function checkCoach() {
   return coachReady;
 }
 function templateFor(type) {
+  if (type !== 'prepa' && typeof lieuState === 'function' && lieuState().lieu !== 'salle') return homeSession(type);
   if (type === 'muscu') return TEMPLATES.muscu;
   if (type === 'prepa') return prepaSession(Math.min(prepaIndex(), 35));
   if (type === 'hyrox') return TEMPLATES.hyrox[Object.keys(logs()).filter(k => kindOf(k) === 'hyrox').length % TEMPLATES.hyrox.length];
@@ -94,7 +95,7 @@ $('propose').onclick = async () => {
       $('seanceMsg').textContent = 'Claude prépare ta séance… (20 à 40 s)';
       const p = coachProfile();
       const plan = type === 'prepa' ? templateFor('prepa') : null;
-      const r = await callScript({ action: 'coach', type, focus: [...pick.focus], ask: $('ask').value.trim(), duration: Number($('dur').value), refs: p.refs, notes: p.notes, week: weekDone(), today: isoDay(), ...(plan ? { prepa: plan.prepa, plan: planSummary(plan) } : {}) });
+      const r = await callScript({ action: 'coach', type, focus: [...pick.focus], ask: withLieu($('ask').value.trim()), duration: Number($('dur').value), refs: p.refs, notes: p.notes, week: weekDone(), today: isoDay(), ...(plan ? { prepa: plan.prepa, plan: planSummary(plan) } : {}) });
       if (r.ok && r.seance) { seance = { ...r.seance, type, ...(plan ? { prepa: plan.prepa } : {}) }; source = 'coach'; }
       else note = r.error === 'need_key' ? 'Coach IA sans clé : séance type proposée.' : 'Coach IA indisponible (' + (r.error || 'erreur') + ') : séance type proposée.';
     } else note = cloud() ? 'Coach IA pas encore activé : séance type proposée.' : 'Cloud non connecté : séance type proposée.';
@@ -102,7 +103,7 @@ $('propose').onclick = async () => {
   if (!seance) seance = JSON.parse(JSON.stringify(templateFor(type)));
   if (type === 'prepa' && !prepaStart()) setSetting('prepaStart', isoDay());
   stashCoach();
-  write(COACH, { seance, source, created: Date.now(), day: isoDay(), done: {} });
+  write(COACH, { seance, source, created: Date.now(), day: isoDay(), done: {}, lieu: lieuState() });
   renderSeance();
   $('seanceMsg').className = 'status ' + (source === 'coach' ? 'ok' : 'warn');
   $('seanceMsg').textContent = source === 'coach' ? 'Séance prête. Elle reste disponible hors connexion.' : note;
@@ -178,7 +179,7 @@ function renderSeance() {
   const prev = window.prevBar ? prevBar() : '';
   if (!saved || !saved.seance) { $('seanceOut').innerHTML = prev; return; }
   const s = saved.seance, done = saved.done || {};
-  let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
+  let h = `<div class="card"><h2 style="margin:0">${esc(s.titre)}</h2><p class="small muted" style="margin:4px 0 0">${esc(s.objectif || '')}${s.duree_min ? ' · ' + s.duree_min + ' min' : ''} · ${saved.source === 'coach' ? 'proposée par Claude' : saved.source === 'perso-coach' || saved.source === 'perso' ? 'ta séance' : 'séance type'}${saved.lieu && saved.lieu.lieu !== 'salle' && typeof lieuLabel === 'function' ? ' · ' + lieuLabel(saved.lieu) : ''}${saved.day && saved.day !== isoDay() ? ' · du ' + dayLabel(saved.day).toLowerCase() : ''}</p>`;
   const warm = saved.warm || s.echauffement || '';
   h += `<div class="warm"><div class="row" style="align-items:flex-start"><div class="grow"><b>Échauffement${saved.warm ? ' fait' : ''}.</b> ${esc(warm) || '<span class="muted">non noté</span>'}</div><button class="mini" id="warmEdit">✎</button></div><div class="warmedit" id="warmBox" hidden><textarea id="warmText" rows="2" placeholder="Ce que tu as fait comme échauffement">${esc(saved.warm || '')}</textarea><button class="go" id="warmSave" style="width:100%;margin-top:6px">Enregistrer l’échauffement</button></div></div>`;
   h += '</div>';
@@ -215,7 +216,7 @@ $('seanceOut').addEventListener('click', async e => {
   let wod = null, why = '', note = '';
   try {
     if (await coachGate()) {
-      const r = await callScript({ action: 'finisher', lines: sessionLines(saved), minutes, left, kind: kind === FIN_KIND[0] ? '' : kind, ask: saved.note || '' });
+      const r = await callScript({ action: 'finisher', lines: sessionLines(saved), minutes, left, kind: kind === FIN_KIND[0] ? '' : kind, ask: withLieu(saved.note || '', saved.lieu) });
       if (r.ok && r.wod) { wod = r.wod; why = r.pourquoi || ''; } else note = r.error || 'erreur';
     } else note = cloud() ? 'coach IA non activé' : 'cloud non connecté';
   } catch (err) { note = err.message; }
@@ -294,7 +295,7 @@ $('seanceOut').addEventListener('click', async e => {
       await coachGate();
       if (coachReady) {
         const p = coachProfile();
-        const r = await callScript({ action: 'alt', exercise: x, reason, ask, others: saved.seance.exercices.map(e => e.nom), refused, notes: p.notes + '\n' + p.refs });
+        const r = await callScript({ action: 'alt', exercise: x, reason, ask: withLieu(ask, saved.lieu), others: saved.seance.exercices.map(e => e.nom), refused, notes: p.notes + '\n' + p.refs });
         if (r.ok && r.exercice) alt = { ...r.exercice, superset_avec_suivant: !!x.superset_avec_suivant }; else note = r.error || 'erreur';
       } else note = 'coach IA non disponible';
     } catch (err) { note = err.message; }

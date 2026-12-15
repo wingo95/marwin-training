@@ -126,6 +126,10 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
   <div class="card" id="program" data-fold="prog"></div>
   <div class="card" data-fold="types">
     <h2>Qu’est-ce que tu veux travailler aujourd’hui ?</h2>
+    <p class="grp" style="margin-top:0">Où t’entraînes-tu ?</p><div class="chips" id="lieu"></div>
+    <div id="matBox" hidden><p class="grp">Matériel que tu as (touche pour cocher)</p><div class="chips" id="mat"></div>
+      <input id="matOther" placeholder="Autre matériel : ex. sac de sable, step, médecine ball" style="margin-top:6px"></div>
+    <p class="grp">Type de séance</p>
     <div class="types">
       <button class="type" data-type="crossfit"><b>CrossFit</b><span>Full body + WOD</span></button>
       <button class="type" data-type="muscu"><b>Muscu</b><span>Sans cardio</span></button>
@@ -272,6 +276,7 @@ details.set{background:#fff;border:1px solid var(--line);border-radius:14px;padd
 <script src="seance.js"></script>
 <script src="adjust.js"></script>
 <script src="catalog.js"></script>
+<script src="lieu.js"></script>
 <script src="builder.js"></script>
 <script src="live.js"></script>
 <script src="programme.js"></script>
